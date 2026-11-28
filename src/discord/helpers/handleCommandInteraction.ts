@@ -90,7 +90,7 @@ export const handleCommandInteraction = async (
 
   // command: explore
   else if (interaction.commandName === dc.Explore.getName()) {
-    return dc.Explore.execute(state, interaction);
+    return dc.Explore.execute(interaction);
   }
 
   // command: gamble
@@ -117,7 +117,7 @@ export const handleCommandInteraction = async (
   // command: shop
   else if (interaction.commandName === dc.Shop.getName()) {
     const user = await findOrCreateDiscordUser(interaction.user);
-    if (user) await dc.Shop.execute(state, interaction, user);
+    if (user) await dc.Shop.execute(interaction, user);
   }
 
   // command: pokedex

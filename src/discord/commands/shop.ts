@@ -16,14 +16,14 @@ import { UserDocument } from '@parthenonlab/models';
 
 import { CONFIG, COPY } from '@/constants';
 import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
-import { BotState } from '@/interfaces/bot';
 import { PokeballObject } from '@/interfaces/pokemon';
 import { logger } from '@/lib/logger';
 import { formatNumberToCode, formatNumberToString } from '@/lib/utils';
 
 import { findOrCreateInventory, setInventoryBalls } from '@/services/inventory';
-import { setShopStock } from '@/services/shop';
 import { incDiscordUser } from '@/services/user';
+import { hasEncounter } from '@/state/encounters';
+import { getShopStock, updateShopStock } from '@/state/shop';
 
 import {
   checkFeatureEnabled,
@@ -56,16 +56,16 @@ const getNextWeeklyRestock = (): number => {
 };
 
 const renderShop = async (
-  state: BotState,
   user: UserDocument,
   availableSpace: number,
   avatarUrl: string,
 ) => {
   const shopIcon = `${POKEMON_IMAGE_URLS.base}/inventory/pokemart.png`;
+  const stock = getShopStock();
 
   const shopLines = POKEBALLS.map((ball: PokeballObject) => {
     const header = `${ball.emoji} ${ball.label.toUpperCase()}`;
-    const description = `Stock: \`${state.shop[ball.type]}\` - Price: ${formatNumberToCode(ball.price)}`;
+    const description = `Stock: \`${stock[ball.type]}\` - Price: ${formatNumberToCode(ball.price)}`;
     return `${header}\n\u2003\u2002${description}`;
   }).join('\n\n');
 
@@ -77,7 +77,7 @@ const renderShop = async (
   let row = null;
 
   if (availableSpace > 0) {
-    row = getShopActions(state.shop, user.discord_id!, user.cash);
+    row = getShopActions(stock, user.discord_id!, user.cash);
   }
 
   const botEmbed = new EmbedBuilder()
@@ -104,13 +104,12 @@ export const Shop = {
     .setName(COPY.SHOP.NAME)
     .setDescription(COPY.SHOP.DESCRIPTION),
   execute: async (
-    state: BotState,
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
     if (!(await checkFeatureEnabled('SHOP', interaction))) return;
 
-    if (state.exploreList.has(interaction.user.id)) {
+    if (hasEncounter(interaction.user.id)) {
       reply({
         content: 'There is currently a Pokémon in front of you!',
         ephemeral: true,
@@ -133,7 +132,6 @@ export const Shop = {
     const availableSpace = getInventorySpace(inventory);
 
     const { botEmbed, row } = await renderShop(
-      state,
       user,
       availableSpace,
       interaction.user.displayAvatarURL(),
@@ -155,7 +153,6 @@ export const Shop = {
     return COPY.SHOP.NAME;
   },
   onBuyClick: async (
-    state: BotState,
     interaction: ButtonInteraction,
     pokeball: PokeballObject,
   ) => {
@@ -169,7 +166,7 @@ export const Shop = {
               custom_id: 'amount',
               label: 'How many would you like to buy?',
               style: TextInputStyle.Short,
-              placeholder: `Enter Amount (Stock: ${state.shop[pokeball.type]})`,
+              placeholder: `Enter Amount (Stock: ${getShopStock()[pokeball.type]})`,
               min_length: 1,
               max_length: 7,
               required: true,
@@ -182,7 +179,6 @@ export const Shop = {
     await interaction.showModal(modal);
   },
   onModalSubmit: async (
-    state: BotState,
     interaction: ModalSubmitInteraction,
     user: UserDocument,
     pokeball: PokeballObject,
@@ -198,9 +194,11 @@ export const Shop = {
       return;
     }
 
-    if (amount > state.shop[pokeball.type]) {
+    const inStock = getShopStock()[pokeball.type];
+
+    if (amount > inStock) {
       await interaction.reply({
-        content: `Sorry, we only have ${state.shop[pokeball.type]} ${pokeball.label} in stock.`,
+        content: `Sorry, we only have ${inStock} ${pokeball.label} in stock.`,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -249,14 +247,15 @@ export const Shop = {
       return;
     }
 
-    state.shop[pokeball.type] -= amount;
-    await setShopStock({ [pokeball.type]: state.shop[pokeball.type] });
+    // Re-read the stock: it may have changed during the awaits above
+    await updateShopStock({
+      [pokeball.type]: getShopStock()[pokeball.type] - amount,
+    });
 
     const availableSpace = getInventorySpace(updatedInventory);
 
     try {
       const { botEmbed, row } = await renderShop(
-        state,
         updatedUser,
         availableSpace,
         interaction.user.displayAvatarURL(),

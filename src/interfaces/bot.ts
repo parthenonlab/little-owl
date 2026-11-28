@@ -1,17 +1,12 @@
 import { CommandInteraction } from 'discord.js';
 import { ScheduledTask } from 'node-cron';
 
-import { PokemonExplorePayload } from './pokemon';
-import { ShopState } from './shop';
-
 export interface BotState {
   activityIndex: number;
   cooldowns: {
     stream: Date;
   };
-  exploreList: Map<string, PokemonExplorePayload>;
   reminderIndex: number;
-  shop: ShopState;
   timers: ScheduledTask[];
   twitch: TwitchIds;
   twitchChatQueue: number;

@@ -23,7 +23,6 @@ import {
 } from '@/constants/pokemon';
 
 import { URLS } from '@/constants/urls';
-import { BotState } from '@/interfaces/bot';
 
 import {
   PokeballObject,
@@ -36,6 +35,13 @@ import { capitalize, weightedRandom } from '@/lib/utils';
 import { getPCBoxCount, createCatch } from '@/services/catch';
 import { findOrCreateInventory, setInventoryBalls } from '@/services/inventory';
 import { findOrCreateDiscordUser } from '@/services/user';
+
+import {
+  deleteEncounter,
+  getEncounter,
+  hasEncounter,
+  setEncounter,
+} from '@/state/encounters';
 
 import {
   checkFeatureEnabled,
@@ -64,13 +70,10 @@ export const Explore = {
   data: new SlashCommandBuilder()
     .setName(COPY.EXPLORE.NAME)
     .setDescription(COPY.EXPLORE.DESCRIPTION),
-  execute: async (
-    state: BotState,
-    interaction: ChatInputCommandInteraction,
-  ) => {
+  execute: async (interaction: ChatInputCommandInteraction) => {
     if (!(await checkFeatureEnabled('EXPLORE', interaction))) return;
 
-    if (state.exploreList.has(interaction.user.id)) {
+    if (hasEncounter(interaction.user.id)) {
       reply({
         content: 'There is currently a Pokémon in front of you!',
         ephemeral: true,
@@ -135,7 +138,7 @@ export const Explore = {
     };
 
     if (!boxFull) {
-      state.exploreList.set(interaction.user.id, payload);
+      setEncounter(interaction.user.id, payload);
     }
 
     try {
@@ -189,11 +192,10 @@ export const Explore = {
     return COPY.EXPLORE.NAME;
   },
   onUseClick: async (
-    state: BotState,
     interaction: ButtonInteraction,
     pokeball: PokeballObject,
   ) => {
-    const payload = state.exploreList.get(interaction.user.id);
+    const payload = getEncounter(interaction.user.id);
 
     if (!payload) {
       await interaction.reply({
@@ -271,7 +273,7 @@ export const Explore = {
         return;
       }
 
-      state.exploreList.delete(interaction.user.id);
+      deleteEncounter(interaction.user.id);
 
       await interaction.deferUpdate();
       await interaction.editReply({ embeds: [embed], components: [] });
@@ -296,7 +298,7 @@ export const Explore = {
     );
 
     if (payload.attempts === 0) {
-      state.exploreList.delete(interaction.user.id);
+      deleteEncounter(interaction.user.id);
 
       embed
         .setTitle(titleLost)
@@ -320,8 +322,8 @@ export const Explore = {
     await interaction.deferUpdate();
     await interaction.editReply({ embeds: [embed], components: [row] });
   },
-  onRunClick: async (state: BotState, interaction: ButtonInteraction) => {
-    const payload = state.exploreList.get(interaction.user.id);
+  onRunClick: async (interaction: ButtonInteraction) => {
+    const payload = getEncounter(interaction.user.id);
 
     if (!payload) {
       await interaction.reply({
@@ -331,7 +333,7 @@ export const Explore = {
       return;
     }
 
-    state.exploreList.delete(interaction.user.id);
+    deleteEncounter(interaction.user.id);
 
     const title = `You encountered a wild ${payload.shiny ? 'Shiny ' : ''}${payload.name}!`;
 

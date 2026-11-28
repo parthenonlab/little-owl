@@ -15,11 +15,11 @@ const routeInteraction = async (state: BotState, interaction: Interaction) => {
   }
 
   if (interaction.isButton()) {
-    return handleButtonInteraction(state, interaction);
+    return handleButtonInteraction(interaction);
   }
 
   if (interaction.isModalSubmit()) {
-    return handleModalInteraction(state, interaction);
+    return handleModalInteraction(interaction);
   }
 };
 

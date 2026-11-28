@@ -1,7 +1,6 @@
 import { ModalSubmitInteraction } from 'discord.js';
 
 import { POKEBALLS } from '@/constants/pokemon';
-import { BotState } from '@/interfaces/bot';
 import { findOrCreateDiscordUser } from '@/services/user';
 
 import * as dc from '../commands';
@@ -9,11 +8,9 @@ import * as dc from '../commands';
 /**
  * Route a modal submit interaction to the appropriate command handler.
  *
- * @param state - The current bot state.
  * @param interaction - The modal submit interaction to handle.
  */
 export const handleModalInteraction = async (
-  state: BotState,
   interaction: ModalSubmitInteraction,
 ) => {
   if (interaction.user.bot) return;
@@ -29,11 +26,6 @@ export const handleModalInteraction = async (
 
     const pokeball = POKEBALLS.find(ball => ball.type === option);
 
-    return dc.Shop.onModalSubmit(
-      state,
-      interaction,
-      user,
-      pokeball ?? POKEBALLS[0],
-    );
+    return dc.Shop.onModalSubmit(interaction, user, pokeball ?? POKEBALLS[0]);
   }
 };

@@ -38,7 +38,7 @@ export const scheduleTasks = (state: BotState) => {
   state.timers.push(
     cron.schedule(
       '0 0 * * *',
-      safe('restockDaily', () => restockShopDaily(state)),
+      safe('restockDaily', () => restockShopDaily()),
     ),
   );
 
@@ -46,7 +46,7 @@ export const scheduleTasks = (state: BotState) => {
   state.timers.push(
     cron.schedule(
       '0 12 * * 0',
-      safe('restockWeekly', () => restockShopWeekly(state)),
+      safe('restockWeekly', () => restockShopWeekly()),
     ),
   );
 

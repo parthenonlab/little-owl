@@ -9,7 +9,6 @@ require('dotenv').config();
 
 import { ClientEvents } from 'discord.js';
 
-import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
 import * as de from '@/discord/events';
 
 import {
@@ -19,12 +18,11 @@ import {
 } from '@/discord/helpers';
 
 import { BotState } from '@/interfaces/bot';
-import { PokemonExplorePayload } from '@/interfaces/pokemon';
 import { discord, eventsub } from '@/lib/clients';
 import { connectDatabase, sleepTime } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
 import { scheduleTasks } from '@/scheduler';
-import { findOrCreateShop } from '@/services/shop';
+import { loadShopStock } from '@/state/shop';
 import * as te from '@/twitch/events';
 import { initTwitchAuth } from '@/twitch/helpers';
 
@@ -33,9 +31,7 @@ const state: BotState = {
   cooldowns: {
     stream: new Date(),
   },
-  exploreList: new Map<string, PokemonExplorePayload>(),
   reminderIndex: 0,
-  shop: DEFAULT_SHOP_STATE,
   timers: [],
   twitch: { botId: '', broadcasterId: '' },
   twitchChatQueue: 0,
@@ -165,8 +161,7 @@ const init = async () => {
 
   const isTwitchReady = await initTwitch();
 
-  const shopState = await findOrCreateShop();
-  if (shopState) state.shop = shopState;
+  await loadShopStock();
 
   await addEventListeners();
   if (isTwitchReady) addTwitchListeners();
