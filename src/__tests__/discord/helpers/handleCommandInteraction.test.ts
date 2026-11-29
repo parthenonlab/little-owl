@@ -35,7 +35,7 @@ jest.mock('@/services/user', () => ({ findOrCreateDiscordUser: jest.fn() }));
 import { ChatInputCommandInteraction } from 'discord.js';
 
 import { CONFIG } from '@/constants';
-import { AccountLink, Points, Sleep } from '@/discord/commands';
+import { AccountLink, Points, Sleep, Star } from '@/discord/commands';
 import { checkFeatureEnabled } from '@/discord/helpers/checkFeatureEnabled';
 import { handleCommandInteraction } from '@/discord/helpers/handleCommandInteraction';
 import { reply } from '@/discord/helpers/reply';
@@ -75,6 +75,22 @@ describe('handleCommandInteraction', () => {
 
     expect(findOrCreateDiscordUser).not.toHaveBeenCalled();
     expect(Points.execute).not.toHaveBeenCalled();
+  });
+
+  it('creates the /star recipient before giving the star', async () => {
+    isEnabled.mockResolvedValue(true);
+    const recipient = { id: '43', bot: false };
+    const interaction = fake<ChatInputCommandInteraction>({
+      ...command('star'),
+      options: {
+        getUser: () => recipient,
+      } as unknown as ChatInputCommandInteraction['options'],
+    });
+
+    await handleCommandInteraction(interaction);
+
+    expect(findOrCreateDiscordUser).toHaveBeenCalledWith(recipient);
+    expect(Star.execute).toHaveBeenCalledWith(interaction, recipient);
   });
 
   it('runs /link anywhere without the bot channel reply', async () => {
