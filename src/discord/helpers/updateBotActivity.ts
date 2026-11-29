@@ -1,21 +1,20 @@
 import { ActivityType } from 'discord.js';
 
 import { COPY } from '@/constants';
-import { BotState } from '@/interfaces/bot';
 import { discord } from '@/lib/clients';
 
-/**
- * Cycle the bot's Discord activity status to the next entry in the activity list.
- *
- * @param state - The current bot state.
- */
-export const updateBotActivity = (state: BotState) => {
-  if (state.activityIndex < COPY.ACTIVITIES.length) {
-    discord.user?.setActivity({
-      name: COPY.ACTIVITIES[state.activityIndex],
-      type: ActivityType.Custom,
-    });
-    state.activityIndex += 1;
-    if (state.activityIndex >= COPY.ACTIVITIES.length) state.activityIndex = 0;
-  }
+/** Position of the next activity in `COPY.ACTIVITIES`. */
+let activityIndex = 1;
+
+/** Cycle the bot's Discord activity status to the next entry in the activity list. */
+export const updateBotActivity = () => {
+  const activities = COPY.ACTIVITIES;
+  const index = activityIndex % activities.length;
+
+  discord.user?.setActivity({
+    name: activities[index],
+    type: ActivityType.Custom,
+  });
+
+  activityIndex = (index + 1) % activities.length;
 };

@@ -1,13 +1,4 @@
 import { CommandInteraction } from 'discord.js';
-import { ScheduledTask } from 'node-cron';
-
-export interface BotState {
-  activityIndex: number;
-  cooldowns: {
-    stream: Date;
-  };
-  timers: ScheduledTask[];
-}
 
 export interface TwitchIds {
   botId: string;

@@ -4,7 +4,6 @@ import {
 } from 'discord.js';
 
 import { CONFIG, EMOJIS } from '@/constants';
-import { BotState } from '@/interfaces/bot';
 import { findOrCreateDiscordUser } from '@/services/user';
 
 import * as dc from '../commands';
@@ -14,11 +13,9 @@ import { reply } from './reply';
 /**
  * Route a slash command interaction to the appropriate command handler.
  *
- * @param state - The current bot state.
  * @param interaction - The slash command interaction to handle.
  */
 export const handleCommandInteraction = async (
-  state: BotState,
   interaction: ChatInputCommandInteraction,
 ) => {
   if (interaction.user.bot) return;
@@ -44,7 +41,7 @@ export const handleCommandInteraction = async (
 
   // command: sleep
   else if (interaction.commandName === dc.Sleep.getName()) {
-    return dc.Sleep.execute(state, interaction);
+    return dc.Sleep.execute(interaction);
   }
 
   // command: star

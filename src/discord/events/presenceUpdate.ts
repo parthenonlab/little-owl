@@ -10,8 +10,8 @@ import {
 } from 'discord.js';
 
 import { CONFIG } from '@/constants';
-import { BotState } from '@/interfaces/bot';
 import { logger } from '@/lib/logger';
+import { getStreamAlertCooldown, setStreamAlertCooldown } from '@/state/alerts';
 
 import { log } from '../helpers';
 
@@ -68,19 +68,17 @@ const removeLiveRole = (member: GuildMember, liveRole?: Role) => {
 /**
  * Announce the stream in the alert channel with `@everyone`, then start the cooldown.
  *
- * @param state - The bot state holding the alert cooldown.
  * @param guild - The server the alert is posted in.
  * @param member - The streaming member (the server owner).
  * @param streamActivity - The member's streaming activity.
  */
 const sendStreamAlert = (
-  state: BotState,
   guild: Guild,
   member: GuildMember,
   streamActivity: Activity,
 ) => {
   if (!CONFIG.ALERTS.LIVE.ENABLED) return;
-  if (Date.now() < state.cooldowns.stream.getTime()) return;
+  if (Date.now() < getStreamAlertCooldown()) return;
 
   const channel = guild.channels.cache.get(CONFIG.ALERTS.LIVE.ID);
   if (!channel?.isTextBased()) return;
@@ -113,12 +111,11 @@ const sendStreamAlert = (
     })
     .catch(logError)
     .finally(() => {
-      state.cooldowns.stream = new Date(Date.now() + STREAM_ALERT_COOLDOWN_MS);
+      setStreamAlertCooldown(Date.now() + STREAM_ALERT_COOLDOWN_MS);
     });
 };
 
 export const onPresenceUpdate = async (
-  state: BotState,
   oldPresence: Presence | null,
   newPresence: Presence,
 ) => {
@@ -141,5 +138,5 @@ export const onPresenceUpdate = async (
   if (getStreamActivity(oldPresence)) return;
   if (member.id !== guild.ownerId) return;
 
-  sendStreamAlert(state, guild, member, streamActivity);
+  sendStreamAlert(guild, member, streamActivity);
 };

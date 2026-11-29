@@ -17,7 +17,6 @@ import {
   registerDiscordCommands,
 } from '@/discord/helpers';
 
-import { BotState } from '@/interfaces/bot';
 import { discord, eventsub } from '@/lib/clients';
 import { connectDatabase, sleepTime } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
@@ -26,14 +25,6 @@ import { loadShopStock } from '@/state/shop';
 import { getTwitchIds } from '@/state/twitch';
 import * as te from '@/twitch/events';
 import { initTwitchAuth } from '@/twitch/helpers';
-
-const state: BotState = {
-  activityIndex: 1,
-  cooldowns: {
-    stream: new Date(),
-  },
-  timers: [],
-};
 
 /** Add a Discord.js listener whose errors are logged with the event name. */
 const onDiscord = <K extends keyof ClientEvents>(
@@ -58,16 +49,12 @@ const addEventListeners = async () => {
   onDiscord('guildMemberAdd', de.onGuildMemberAdd);
   onDiscord('guildMemberRemove', de.onGuildMemberRemove);
   onDiscord('guildMemberUpdate', de.onGuildMemberUpdate);
-  onDiscord('interactionCreate', interaction =>
-    de.onInteractionCreate(state, interaction),
-  );
+  onDiscord('interactionCreate', de.onInteractionCreate);
   onDiscord('messageCreate', de.onMessageCreate);
   onDiscord('messageDelete', de.onMessageDelete);
   onDiscord('messageDeleteBulk', de.onMessageDeleteBulk);
   onDiscord('messageUpdate', de.onMessageUpdate);
-  onDiscord('presenceUpdate', (oldPresence, newPresence) =>
-    de.onPresenceUpdate(state, oldPresence, newPresence),
-  );
+  onDiscord('presenceUpdate', de.onPresenceUpdate);
 
   logger.info('Discord.js event listeners added');
 };
@@ -112,11 +99,11 @@ const addTwitchListeners = () => {
 const addSleepListeners = async () => {
   process.on('SIGINT', async () => {
     logger.info('Received SIGINT');
-    await sleepTime(state);
+    await sleepTime();
   });
   process.on('SIGTERM', async () => {
     logger.info('Received SIGTERM');
-    await sleepTime(state);
+    await sleepTime();
   });
 
   logger.info('Sleep listeners added');
@@ -164,7 +151,7 @@ const init = async () => {
   await addEventListeners();
   if (isTwitchReady) addTwitchListeners();
   await addSleepListeners();
-  scheduleTasks(state);
+  scheduleTasks();
 };
 
 if (process.env.REGISTER) registerDiscordCommands();

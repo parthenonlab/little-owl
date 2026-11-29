@@ -16,7 +16,7 @@ import {
 
 import { logger } from '@/lib/logger';
 
-import { fake, makeBotState } from '../../fixtures';
+import { fake } from '../../fixtures';
 
 const command = () =>
   fake<Interaction>({
@@ -46,21 +46,16 @@ describe('onInteractionCreate', () => {
   it('routes slash commands', async () => {
     const interaction = command();
 
-    await onInteractionCreate(makeBotState(), interaction);
+    await onInteractionCreate(interaction);
 
-    expect(handleCommandInteraction).toHaveBeenCalledWith(
-      expect.anything(),
-      interaction,
-    );
+    expect(handleCommandInteraction).toHaveBeenCalledWith(interaction);
   });
 
   it('logs command failures with the command name and user', async () => {
     const error = new Error('boom');
     (handleCommandInteraction as jest.Mock).mockRejectedValue(error);
 
-    await expect(
-      onInteractionCreate(makeBotState(), command()),
-    ).resolves.toBeUndefined();
+    await expect(onInteractionCreate(command())).resolves.toBeUndefined();
 
     expect(logger.error).toHaveBeenCalledWith(
       { err: error, command: 'shop', customId: undefined, discordId: '42' },
@@ -72,7 +67,7 @@ describe('onInteractionCreate', () => {
     const error = new Error('boom');
     (handleButtonInteraction as jest.Mock).mockRejectedValue(error);
 
-    await onInteractionCreate(makeBotState(), button());
+    await onInteractionCreate(button());
 
     expect(logger.error).toHaveBeenCalledWith(
       {

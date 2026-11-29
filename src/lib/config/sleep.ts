@@ -1,22 +1,19 @@
 import mongoose from 'mongoose';
 
 import { closeBrowser } from '@/discord/helpers/getBrowser';
-import { BotState } from '@/interfaces/bot';
 import { logger } from '@/lib/logger';
+import { stopTasks } from '@/state/tasks';
 
 import { discord, eventsub } from '../clients';
 
 /**
  * Gracefully shut down the bot by stopping all scheduled tasks and disconnecting all clients.
  * Stops cron jobs, disconnects Discord.js, EventSub, and MongoDB, then exits the process.
- *
- * @param state - The current bot state containing active timers.
  */
-export const sleepTime = async (state: BotState) => {
+export const sleepTime = async () => {
   logger.info('Preparing for sleep..');
 
-  // stop all node-cron scheduled tasks
-  state.timers.forEach(job => job.stop());
+  stopTasks();
   logger.info('Scheduled tasks stopped');
 
   // close Puppeteer browser
