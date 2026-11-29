@@ -28,6 +28,11 @@ const LOG_DESTINATIONS = {
     channel: CONFIG.CHANNELS.LOGS.MODERATION,
     color: CONFIG.COLORS.YELLOW,
   },
+  // Shares the accounts channel; the color tells them apart
+  settings: {
+    channel: CONFIG.CHANNELS.LOGS.ACCOUNTS,
+    color: CONFIG.COLORS.PURPLE,
+  },
   twitchNotifications: {
     channel: CONFIG.CHANNELS.LOGS.TWITCH_NOTIFICATIONS,
     color: CONFIG.COLORS.PINK,

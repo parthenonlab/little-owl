@@ -56,6 +56,11 @@ export const handleCommandInteraction = async (
     return dc.Sleep.execute(interaction);
   }
 
+  // command: settings
+  else if (interaction.commandName === dc.Settings.getName()) {
+    return dc.Settings.execute(interaction);
+  }
+
   // command: star
   else if (interaction.commandName === dc.Star.getName()) {
     const options = interaction.options as CommandInteractionOptionResolver;

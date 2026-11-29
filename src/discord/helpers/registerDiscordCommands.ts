@@ -19,6 +19,7 @@ import {
   Points,
   Pokedex,
   Profile,
+  Settings,
   Shop,
   Sleep,
   Star,
@@ -54,7 +55,8 @@ export const registerDiscordCommands = (): void => {
   commands.push(Shop.data.toJSON());
   commands.push(Star.data.toJSON());
 
-  // commands in development for testing should be added here
+  // admin server commands (admin-only or in development) should be added here
+  commandsStage.push(Settings.data.toJSON());
   commandsStage.push(Sleep.data.toJSON());
 
   // global commands should be added here

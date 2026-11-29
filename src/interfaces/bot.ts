@@ -10,7 +10,12 @@ export interface TwitchIds {
  * which forwards them to the errors channel.
  */
 export type LogType =
-  'accounts' | 'members' | 'messages' | 'moderation' | 'twitchNotifications';
+  | 'accounts'
+  | 'members'
+  | 'messages'
+  | 'moderation'
+  | 'settings'
+  | 'twitchNotifications';
 
 export type Platform = 'discord' | 'twitch';
 

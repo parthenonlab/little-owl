@@ -20,6 +20,7 @@ jest.mock('@/discord/commands', () => {
     Points: cmd('points', 'points'),
     Pokedex: cmd('pokedex', 'pokedex'),
     Profile: cmd('profile', 'profile'),
+    Settings: cmd('settings'),
     Shop: cmd('shop', 'shop'),
     Sleep: cmd('sleep'),
     Star: cmd('star', 'star'),

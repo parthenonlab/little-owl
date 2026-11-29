@@ -55,6 +55,8 @@ Features are stored in the `settings` collection, not in `.env`. Each database (
 
 The first time the bot starts against a database without settings, it creates them: each feature is on if its `FEATURE_{NAME}=true` variable is set (e.g. `FEATURE_GAMBLE`, `FEATURE_8BALL`), and `live_alert` starts on. After that, the `FEATURE_*` variables are ignored. A feature missing from the stored settings is off.
 
+To view or change features, use `/settings view` and `/settings toggle` in the admin server. Changes apply immediately, without a restart. The command is registered with the other admin server commands, so run `yarn dev:register` after pulling it for the first time.
+
 ## First Run
 
 1. Authorize the bot's Twitch account for the staging database: `yarn twitch:auth:staging` (see [Twitch](twitch.md))
