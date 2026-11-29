@@ -1,6 +1,9 @@
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
 jest.mock('@/lib/clients', () => ({
-  helix: { streams: { getStreamByUserId: jest.fn() } },
+  helix: {
+    chat: { getSharedChatSession: jest.fn() },
+    streams: { getStreamByUserId: jest.fn() },
+  },
 }));
 jest.mock('@/twitch/helpers/say', () => ({ say: jest.fn() }));
 
@@ -20,6 +23,7 @@ import {
 import { TWITCH_REMINDERS, chatReminder } from '@/twitch/helpers/chatReminder';
 import { say } from '@/twitch/helpers/say';
 
+const getSharedChat = helix.chat.getSharedChatSession as jest.Mock;
 const getStream = helix.streams.getStreamByUserId as jest.Mock;
 const REMINDERS = TWITCH_REMINDERS;
 const OVERWATCH = CONFIG.TWITCH.GAMES.OVERWATCH;
@@ -41,7 +45,31 @@ describe('chatReminder', () => {
     jest.clearAllMocks();
     resetTwitchState();
     setTwitchIds({ botId: '143', broadcasterId: '999' });
+    getSharedChat.mockResolvedValue(null);
     getStream.mockResolvedValue(null);
+  });
+
+  it('does nothing during a shared chat session and keeps the chat count', async () => {
+    getSharedChat.mockResolvedValue({ sessionId: 'abc' });
+    seed(0);
+
+    await chatReminder();
+
+    expect(getSharedChat).toHaveBeenCalledWith('999');
+    expect(getStream).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
+    expect(getChatCount()).toBe(11);
+    expect(getReminderIndex()).toBe(0);
+  });
+
+  it('sends a reminder when the shared chat check fails', async () => {
+    getSharedChat.mockRejectedValue(new Error('boom'));
+    seed(0);
+
+    await chatReminder();
+
+    expect(logger.error).toHaveBeenCalled();
+    expect(say).toHaveBeenCalledWith(REMINDERS[0].message);
   });
 
   it('does nothing when the chat count is below 11', async () => {

@@ -45,6 +45,8 @@ Re-run it when:
 
 The chat reminder checks whether the stream is live and in which category by polling the Helix API, at most once per reminder. EventSub's stream online/offline and channel update events would need the broadcaster's own token, so they aren't used.
 
+Reminders aren't sent during a shared chat session. The chat reminder checks for one with the Helix shared chat session endpoint before sending; the chat count is kept, so a reminder goes out on the first run after the session ends. If the check fails, the reminder is sent as usual.
+
 ## Subscriber Months
 
 There's no API that returns a user's total subscribed months on demand. `sub_months` is updated from:
