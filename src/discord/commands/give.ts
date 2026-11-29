@@ -8,7 +8,7 @@ import { UserDocument } from '@parthenonlab/models';
 
 import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode, getCurrency } from '@/lib/utils';
-import { incDiscordUser } from '@/services/user';
+import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
 
 import { reply } from '../helpers';
 
@@ -30,10 +30,11 @@ export const Give = {
         .setDescription(TEXT.OPTIONS.USER.DESCRIPTION)
         .setRequired(true),
     )
-    .addNumberOption(option =>
+    .addIntegerOption(option =>
       option
         .setName(TEXT.OPTIONS.AMOUNT.NAME)
         .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
+        .setMinValue(1)
         .setRequired(true),
     ),
   feature: 'give' as const,
@@ -91,11 +92,31 @@ export const Give = {
       return;
     }
 
-    await incDiscordUser(recipient.id, 'cash', amount);
-    await incDiscordUser(interaction.user.id, 'cash', -amount);
+    // Take the silver first, so two gives at once can't spend the same silver
+    const sender = await spendDiscordUserCash(interaction.user.id, amount);
+
+    if (!sender) {
+      reply({
+        content: replies.notEnough,
+        ephemeral: true,
+        interaction: interaction,
+      });
+      return;
+    }
+
+    if (!(await incDiscordUser(recipient.id, 'cash', amount))) {
+      await incDiscordUser(interaction.user.id, 'cash', amount);
+
+      reply({
+        content: COPY.ERROR.GENERIC,
+        ephemeral: true,
+        interaction: interaction,
+      });
+      return;
+    }
 
     reply({
-      content: `${replies.success} Your new balance: ${formatNumberToCode(user.cash - amount)} ${EMOJIS.CURRENCY}`,
+      content: `${replies.success} Your new balance: ${formatNumberToCode(sender.cash)} ${EMOJIS.CURRENCY}`,
 
       interaction: interaction,
     });

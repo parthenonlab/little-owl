@@ -8,12 +8,13 @@ import {
   formatNumberToCode,
   getCurrency,
   getWager,
+  isNumber,
   weightedRandom,
 } from '@/lib/utils';
 
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
-import { incDiscordUser } from '@/services/user';
+import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
 
 import { reply } from '../helpers';
 
@@ -60,11 +61,34 @@ export const Gamble = {
     }
 
     const arg = interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value;
-    const amount = typeof arg === 'string' ? parseInt(arg, 10) : 0;
+    const input = typeof arg === 'string' ? arg : '';
 
-    if (isNaN(amount) && arg !== 'all' && arg !== 'half') {
+    if (!isNumber(input) && input !== 'all' && input !== 'half') {
       reply({
         content: replies.invalidInput,
+        ephemeral: true,
+        interaction: interaction,
+      });
+      return;
+    }
+
+    const wager = getWager(input, parseInt(input, 10), user.cash);
+
+    if (wager < 1) {
+      reply({
+        content: replies.invalidNegative,
+        ephemeral: true,
+        interaction: interaction,
+      });
+      return;
+    }
+
+    // Take the wager first, so two gambles at once can't spend the same silver
+    const staked = await spendDiscordUserCash(interaction.user.id, wager);
+
+    if (!staked) {
+      reply({
+        content: replies.notEnough,
         ephemeral: true,
         interaction: interaction,
       });
@@ -76,30 +100,21 @@ export const Gamble = {
       loss: 1 - ECONOMY.GAMBLE.WIN_PERCENT / 100,
     };
 
-    const result = weightedRandom(probability);
-    const won = result === 'win';
+    const won = weightedRandom(probability) === 'win';
+    const updated = won
+      ? await incDiscordUser(interaction.user.id, 'cash', wager * 2)
+      : staked;
 
-    const wager = getWager(arg, amount, user.cash);
-
-    if (wager < 1) {
+    if (!updated) {
       reply({
-        content: replies.invalidNegative,
+        content: COPY.ERROR.GENERIC,
         ephemeral: true,
         interaction: interaction,
       });
       return;
     }
 
-    if (wager > user.cash) {
-      reply({
-        content: replies.notEnough,
-        ephemeral: true,
-        interaction: interaction,
-      });
-      return;
-    }
-
-    const newBalance = won ? user.cash + wager : user.cash - wager;
+    const newBalance = updated.cash;
 
     if (won) {
       reply({
@@ -125,7 +140,6 @@ export const Gamble = {
       });
     }
 
-    await incDiscordUser(interaction.user.id, 'cash', won ? wager : -wager);
     await updateGambleStats(interaction.user.id, { won, wager });
     await updateActivity(interaction.user.id, {
       $set: { 'gamble.last_used': new Date() },

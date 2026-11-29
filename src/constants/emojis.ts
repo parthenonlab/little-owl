@@ -60,7 +60,6 @@ export const EMOTES = {
   },
   REDEEM: {
     COMPETITIVE: 'GoldPLZ',
-    DEFAULT: 'athena1Cheer',
     QUICKPLAY: 'GivePLZ',
   },
   REMINDER: {

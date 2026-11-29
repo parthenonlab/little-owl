@@ -35,53 +35,53 @@ export const findOrCreateInventory = async (
 };
 
 /**
- * Adjust ball counts in a user's inventory.
+ * Add or remove balls in a user's inventory in one atomic update.
+ * Removing never takes the count below 0: the update is skipped if there aren't enough.
  *
  * @param discordId - Discord user id that owns the inventory.
- * @param ballUpdates - Updated values for ball counts.
- * @returns Updated inventory document or null on failure.
+ * @param ball - The ball type to change.
+ * @param amount - How many to add (negative to remove).
+ * @returns Updated inventory document, or null if there weren't enough balls, the inventory is missing, or on error.
  */
-export const setInventoryBalls = async (
+export const incInventoryBalls = async (
   discordId: string,
-  ballUpdates: Partial<BallInventory>,
+  ball: keyof BallInventory,
+  amount: number,
 ): Promise<InventoryDocument | null> => {
+  const field = `balls.${ball}`;
+
   try {
-    const updatedBallValues: Record<string, number> = {};
-
-    Object.entries(ballUpdates).forEach(([key, value]) => {
-      if (typeof value === 'number' && value >= 0) {
-        updatedBallValues[`balls.${key}`] = value;
-      }
-    });
-
-    const inventory = await InventoryModel.findOneAndUpdate(
-      { discord_id: discordId },
-      { $set: updatedBallValues },
+    return await InventoryModel.findOneAndUpdate(
+      {
+        discord_id: discordId,
+        ...(amount < 0 && { [field]: { $gte: -amount } }),
+      },
+      { $inc: { [field]: amount } },
       { returnDocument: 'after' },
     );
-
-    return inventory;
   } catch (error) {
     logger.error(
-      { err: error, discordId, ballUpdates },
-      'Failed to set inventory balls',
+      { err: error, discordId, ball, amount },
+      'Failed to update inventory balls',
     );
     return null;
   }
 };
 
 /**
- * Increment a user's inventory capacity by 1.
+ * Increment a user's inventory capacity by 1, only if it's still the expected value.
  *
  * @param discordId - Discord user ID that owns the inventory.
- * @returns Updated inventory document or null on error.
+ * @param capacity - The capacity the upgrade was priced for; another upgrade may have changed it since.
+ * @returns Updated inventory document, or null if the capacity changed, the inventory is missing, or on error.
  */
 export const incInventoryCapacity = async (
   discordId: string,
+  capacity: number,
 ): Promise<InventoryDocument | null> => {
   try {
     const inventory = await InventoryModel.findOneAndUpdate(
-      { discord_id: discordId },
+      { discord_id: discordId, capacity },
       { $inc: { capacity: 1 } },
       { returnDocument: 'after' },
     );

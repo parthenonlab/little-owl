@@ -33,6 +33,34 @@ export const updateShopStock = async (changes: Partial<ShopState>) => {
   await setShopStock(changes);
 };
 
+/**
+ * Take stock for a purchase in memory. Checks and takes it synchronously, so two
+ * purchases can't both take the last items; save it with `updateShopStock()` once the purchase succeeds.
+ *
+ * @param ball - The ball type to take.
+ * @param amount - How many to take.
+ * @returns True if the stock was taken, false if there isn't enough.
+ */
+export const reserveShopStock = (
+  ball: keyof ShopState,
+  amount: number,
+): boolean => {
+  if (stock[ball] < amount) return false;
+
+  stock = { ...stock, [ball]: stock[ball] - amount };
+  return true;
+};
+
+/**
+ * Return stock taken by `reserveShopStock()` when the purchase fails.
+ *
+ * @param ball - The ball type to return.
+ * @param amount - How many to return.
+ */
+export const releaseShopStock = (ball: keyof ShopState, amount: number) => {
+  stock = { ...stock, [ball]: stock[ball] + amount };
+};
+
 /** Reset the stock to its defaults. For tests. */
 export const resetShopStock = () => {
   stock = { ...DEFAULT_SHOP_STATE };

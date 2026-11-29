@@ -8,10 +8,13 @@ import {
 
 import { COLORS, COPY, EMOJIS } from '@/constants';
 import { logger } from '@/lib/logger';
-import { getActivity, updateActivity } from '@/services/activity';
+import { getActivity, startCooldown } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
 
 import { reply } from '../helpers';
+
+/** How long a user waits between stars. */
+const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 const TEXT = {
   NAME: 'star',
@@ -36,7 +39,6 @@ export const Star = {
   ) => {
     const replies = {
       error: COPY.ERROR.GENERIC,
-      invalidMax: `You can only give one star per day. ${EMOJIS.STAR.INVALID}`,
       invalidSelf: `You can't give yourself a star. ${EMOJIS.STAR.INVALID}`,
     };
 
@@ -49,36 +51,31 @@ export const Star = {
       return;
     }
 
-    const starActivity = await getActivity(interaction.user.id, 'star');
-
     const now = new Date();
-    const lastUsed = starActivity?.last_used;
 
-    const usedToday =
-      lastUsed !== null &&
-      lastUsed !== undefined &&
-      lastUsed.getFullYear() === now.getFullYear() &&
-      lastUsed.getMonth() === now.getMonth() &&
-      lastUsed.getDate() === now.getDate();
+    // Checks and starts the cooldown in one update, so two stars at once can't both pass
+    const started = await startCooldown(
+      interaction.user.id,
+      'star',
+      COOLDOWN_MS,
+      now,
+      { 'star.total_given': 1 },
+    );
 
-    if (usedToday) {
-      reply({
-        content: replies.invalidMax,
-        ephemeral: true,
-        interaction: interaction,
-      });
-      return;
-    }
+    if (!started) {
+      const lastUsed = (await getActivity(interaction.user.id, 'star'))
+        ?.last_used;
 
-    const [updatedActivity] = await Promise.all([
-      updateActivity(interaction.user.id, {
-        $inc: { 'star.total_given': 1 },
-        $set: { 'star.last_used': now },
-      }),
-      incDiscordUser(recipient.id, 'stars', 1),
-    ]);
+      if (lastUsed && now.getTime() - lastUsed.getTime() < COOLDOWN_MS) {
+        const nextStar = new Date(lastUsed.getTime() + COOLDOWN_MS);
+        reply({
+          content: `You already gave a star today. Next star available <t:${Math.floor(nextStar.getTime() / 1000)}:R>. ${EMOJIS.STAR.INVALID}`,
+          ephemeral: true,
+          interaction: interaction,
+        });
+        return;
+      }
 
-    if (!updatedActivity) {
       reply({
         content: replies.error,
         ephemeral: true,
@@ -86,6 +83,8 @@ export const Star = {
       });
       return;
     }
+
+    await incDiscordUser(recipient.id, 'stars', 1);
 
     const botEmbed = new EmbedBuilder()
       .setColor(COLORS.YELLOW as ColorResolvable)

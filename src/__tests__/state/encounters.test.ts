@@ -3,9 +3,12 @@ import { PokemonExplorePayload } from '@/interfaces/pokemon';
 import {
   clearEncounters,
   deleteEncounter,
+  endThrow,
   getEncounter,
   hasEncounter,
+  isThrowing,
   setEncounter,
+  startThrow,
 } from '@/state/encounters';
 
 const encounter = { id: 25, name: 'Pikachu' } as PokemonExplorePayload;
@@ -38,5 +41,25 @@ describe('encounters state', () => {
 
     expect(hasEncounter('42')).toBe(false);
     expect(hasEncounter('43')).toBe(false);
+  });
+
+  it('allows one throw at a time per user', () => {
+    expect(startThrow('42')).toBe(true);
+    expect(startThrow('42')).toBe(false);
+    expect(startThrow('43')).toBe(true);
+    expect(isThrowing('42')).toBe(true);
+
+    endThrow('42');
+
+    expect(isThrowing('42')).toBe(false);
+    expect(startThrow('42')).toBe(true);
+  });
+
+  it('clears throws in progress', () => {
+    startThrow('42');
+
+    clearEncounters();
+
+    expect(isThrowing('42')).toBe(false);
   });
 });

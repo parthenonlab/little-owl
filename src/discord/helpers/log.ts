@@ -14,7 +14,7 @@ interface Destination {
 const LOG_DESTINATIONS = {
   accounts: {
     channel: CONFIG.CHANNELS.LOGS.ACCOUNTS,
-    color: COLORS.BLUE,
+    color: COLORS.GREEN,
   },
   members: {
     channel: CONFIG.CHANNELS.LOGS.MEMBERS,
@@ -22,11 +22,11 @@ const LOG_DESTINATIONS = {
   },
   messages: {
     channel: CONFIG.CHANNELS.LOGS.MESSAGES,
-    color: COLORS.RED,
+    color: COLORS.YELLOW,
   },
   moderation: {
     channel: CONFIG.CHANNELS.LOGS.MODERATION,
-    color: COLORS.YELLOW,
+    color: COLORS.ORANGE,
   },
   /** Shares the accounts channel; the color tells them apart. */
   settings: {
@@ -72,7 +72,7 @@ const send = async (
   props: ErrorLogProps,
   authorName?: string,
 ): Promise<void> => {
-  const { title, description, image, authorIcon, thumbnail, footer } = props;
+  const { title, description, authorIcon, thumbnail, footer } = props;
   const { ADMIN_SERVER_ID } = getENV();
 
   const server = discord.guilds.cache.get(ADMIN_SERVER_ID);
@@ -95,7 +95,6 @@ const send = async (
   }
 
   if (title) botEmbed.setTitle(title);
-  if (image) botEmbed.setImage(image);
   if (thumbnail) botEmbed.setThumbnail(thumbnail);
   if (footer) botEmbed.setFooter({ text: footer });
 

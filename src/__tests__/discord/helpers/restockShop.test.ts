@@ -85,5 +85,13 @@ describe('restockShop', () => {
 
       expect(setShopStock).not.toHaveBeenCalled();
     });
+
+    it('restocks when the stock went negative', async () => {
+      await updateShopStock({ masterball: -1 });
+
+      await restockShopWeekly();
+
+      expect(getShopStock().masterball).toBe(1);
+    });
   });
 });

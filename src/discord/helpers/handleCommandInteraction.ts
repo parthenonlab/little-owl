@@ -66,6 +66,9 @@ export const handleCommandInteraction = async (
     if (!recipient) return;
     if (recipient.bot) return replyNoBot();
 
+    // The recipient may have no record yet, and the star would be lost
+    if (!(await findOrCreateDiscordUser(recipient))) return;
+
     return dc.Star.execute(interaction, recipient);
   }
 

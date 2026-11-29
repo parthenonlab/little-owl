@@ -24,7 +24,7 @@ import {
   incInventoryCapacity,
 } from '@/services/inventory';
 
-import { incDiscordUser } from '@/services/user';
+import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
 
 import { getTotalBalls, getUpgradePrice, reply } from '../helpers';
 
@@ -148,6 +148,15 @@ export const Inventory = {
 
     const totalPrice = getUpgradePrice(inventory.capacity);
 
+    // An older /inventory message can still show the button after the inventory reached max capacity
+    if (!totalPrice) {
+      await interaction.reply({
+        content: 'Your inventory is already at max capacity.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     if (user.cash < totalPrice) {
       await interaction.reply({
         content: `You don't have enough points to upgrade your inventory.`,
@@ -156,15 +165,28 @@ export const Inventory = {
       return;
     }
 
-    const updatedUser = await incDiscordUser(
+    const updatedUser = await spendDiscordUserCash(
       interaction.user.id,
-      'cash',
-      -totalPrice,
+      totalPrice,
     );
 
-    const updatedInventory = await incInventoryCapacity(interaction.user.id);
+    if (!updatedUser) {
+      await interaction.reply({
+        content: `You don't have enough points to upgrade your inventory.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
 
-    if (!updatedUser || !updatedInventory) {
+    // Fails if another upgrade changed the capacity since it was priced
+    const updatedInventory = await incInventoryCapacity(
+      interaction.user.id,
+      inventory.capacity,
+    );
+
+    if (!updatedInventory) {
+      await incDiscordUser(interaction.user.id, 'cash', totalPrice);
+
       await interaction.reply({
         content: COPY.ERROR.GENERIC,
         flags: MessageFlags.Ephemeral,

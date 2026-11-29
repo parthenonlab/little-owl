@@ -4,7 +4,7 @@ import { COPY, ECONOMY, EMOTES } from '@/constants';
 import { getCurrency, getWager, isNumber, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
-import { incTwitchUser } from '@/services/user';
+import { incTwitchUser, spendTwitchUserCash } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
@@ -37,22 +37,29 @@ export const onGamble = async (user: UserDocument, args: string[]) => {
 
   if (amount < 1) return;
 
+  const wager = getWager(value, amount, user.cash);
+
+  // Take the wager first, so two gambles at once can't spend the same silver
+  const staked = await spendTwitchUserCash(user.twitch_id!, wager);
+
+  if (!staked) {
+    await say(replies.notEnough);
+    return;
+  }
+
   const probability = {
     win: ECONOMY.GAMBLE.WIN_PERCENT / 100,
     loss: 1 - ECONOMY.GAMBLE.WIN_PERCENT / 100,
   };
 
-  const result = weightedRandom(probability);
-  const won = result === 'win';
+  const won = weightedRandom(probability) === 'win';
+  const updated = won
+    ? await incTwitchUser(user.twitch_id!, 'cash', wager * 2)
+    : staked;
 
-  const wager = getWager(value, amount, user.cash);
+  if (!updated) return;
 
-  if (wager > user.cash) {
-    await say(replies.notEnough);
-    return;
-  }
-
-  const newBalance = won ? user.cash + wager : user.cash - wager;
+  const newBalance = updated.cash;
 
   if (won) {
     await say(
@@ -69,8 +76,6 @@ export const onGamble = async (user: UserDocument, args: string[]) => {
       } Current balance: ${newBalance} ${getCurrency(newBalance)}`,
     );
   }
-
-  await incTwitchUser(user.twitch_id!, 'cash', won ? wager : -wager);
 
   if (user.discord_id) {
     await updateGambleStats(user.discord_id, { won, wager });

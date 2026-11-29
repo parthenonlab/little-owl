@@ -34,14 +34,17 @@ import {
 import { logger } from '@/lib/logger';
 import { capitalize, weightedRandom } from '@/lib/utils';
 import { getPCBoxCount, createCatch } from '@/services/catch';
-import { findOrCreateInventory, setInventoryBalls } from '@/services/inventory';
+import { incInventoryBalls } from '@/services/inventory';
 import { findOrCreateDiscordUser } from '@/services/user';
 
 import {
   deleteEncounter,
+  endThrow,
   getEncounter,
   hasEncounter,
+  isThrowing,
   setEncounter,
+  startThrow,
 } from '@/state/encounters';
 
 import {
@@ -69,6 +72,132 @@ const renderEmbedHeader = (
     })
     .setTitle(title)
     .setThumbnail(pokemonIcon);
+};
+
+/**
+ * Throw a ball at the user's active encounter: catch it, or use up an attempt and let it flee at 0.
+ *
+ * @param interaction - The ball button click.
+ * @param pokeball - The ball being thrown.
+ * @param payload - The active encounter.
+ */
+const throwBall = async (
+  interaction: ButtonInteraction,
+  pokeball: PokeballObject,
+  payload: PokemonExplorePayload,
+) => {
+  const inventory = await incInventoryBalls(
+    interaction.user.id,
+    pokeball.type,
+    -1,
+  );
+
+  if (!inventory) {
+    await interaction.reply({
+      content: `You don't have any ${pokeball.label} left.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
+  const caught =
+    pokeball.multiplier === Infinity ||
+    Math.random() < (payload.catchRate / 255) * pokeball.multiplier;
+
+  const rarityLabel = capitalize(payload.rarity);
+  const variantLabel = capitalize(payload.variant);
+
+  const genderLabel = payload.gender ? capitalize(payload.gender) : 'N/A';
+
+  const pokemonTypes = payload.types
+    .map(type => POKEMON_TYPE_EMOJIS[type])
+    .join(' ');
+
+  if (caught) {
+    const title = `You caught ${payload.shiny ? 'Shiny ' : ''}${payload.name}!`;
+    const description = `Pokédex ID: \`${payload.id}\` | Ball Used: ${pokeball.emoji}`;
+    const details = `Rarity - \`${rarityLabel}\`\nGender - \`${genderLabel}\`\nVariant - \`${variantLabel}\``;
+
+    const embed = renderEmbedHeader(
+      title,
+      payload.authorIcon,
+      payload.pokemonIcon,
+    );
+
+    embed
+      .setDescription(`${description}\n\n${details}\n\nType - ${pokemonTypes}`)
+      .setImage(payload.pokemonImage)
+      .setFooter({ text: `Caught: ${new Date()}` });
+
+    const savedCatch = await createCatch({
+      discord_id: interaction.user.id,
+      original_trainer: interaction.user.id,
+      pokemon_id: payload.id,
+      gender: payload.gender,
+      variant: 'normal',
+      shiny: payload.shiny,
+      ball_used: pokeball.type,
+    });
+
+    if (!savedCatch) {
+      // Refund the ball and keep the encounter so the user can try again
+      await incInventoryBalls(interaction.user.id, pokeball.type, 1);
+
+      await interaction.reply({
+        content: COPY.ERROR.GENERIC,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    deleteEncounter(interaction.user.id);
+
+    await interaction.deferUpdate();
+    await interaction.editReply({ embeds: [embed], components: [] });
+
+    return;
+  }
+
+  payload.attempts -= 1;
+
+  const title = `A wild ${payload.shiny ? 'Shiny ' : ''}${payload.name} appeared!`;
+  const titleLost = `${payload.shiny ? 'Shiny ' : ''}${payload.name} ran away!`;
+
+  const description =
+    payload.attempts < 2
+      ? 'That was so close! Should we try again?'
+      : 'The Pokémon broke free! Try again?';
+
+  const embed = renderEmbedHeader(
+    title,
+    payload.authorIcon,
+    payload.pokemonIcon,
+  );
+
+  if (payload.attempts === 0) {
+    deleteEncounter(interaction.user.id);
+
+    embed
+      .setTitle(titleLost)
+      .setDescription(FLEE_PROMPTS[payload.rarity])
+      .setFooter({ text: `Seen: ${new Date()}` });
+
+    await interaction.deferUpdate();
+    await interaction.editReply({ embeds: [embed], components: [] });
+    return;
+  }
+
+  embed
+    .setDescription(description)
+    .setImage(payload.pokemonImage)
+    .setFooter({
+      text: `Rarity: ${rarityLabel}  |  Gender: ${genderLabel}  |  Variant: ${variantLabel}`,
+    });
+
+  const row = await getExploreActions(interaction.user.id);
+
+  await interaction.deferUpdate();
+  await interaction.editReply({ embeds: [embed], components: [row] });
 };
 
 export const Explore = {
@@ -207,122 +336,17 @@ export const Explore = {
       return;
     }
 
-    const inventory = await findOrCreateInventory(interaction.user.id);
-
-    if (!inventory || inventory.balls[pokeball.type] < 1) {
-      await interaction.reply({
-        content: `You don't have any ${pokeball.label} left.`,
-        flags: MessageFlags.Ephemeral,
-      });
-      return;
-    }
-
-    await setInventoryBalls(interaction.user.id, {
-      [pokeball.type]: inventory.balls[pokeball.type] - 1,
-    });
-
-    const caught =
-      pokeball.multiplier === Infinity ||
-      Math.random() < (payload.catchRate / 255) * pokeball.multiplier;
-
-    const rarityLabel = capitalize(payload.rarity);
-    const variantLabel = capitalize(payload.variant);
-
-    const genderLabel = payload.gender ? capitalize(payload.gender) : 'N/A';
-
-    const pokemonTypes = payload.types
-      .map(type => POKEMON_TYPE_EMOJIS[type])
-      .join(' ');
-
-    if (caught) {
-      const title = `You caught ${payload.shiny ? 'Shiny ' : ''}${payload.name}!`;
-      const description = `Pokédex ID: \`${payload.id}\` | Ball Used: ${pokeball.emoji}`;
-      const details = `Rarity - \`${rarityLabel}\`\nGender - \`${genderLabel}\`\nVariant - \`${variantLabel}\``;
-
-      const embed = renderEmbedHeader(
-        title,
-        payload.authorIcon,
-        payload.pokemonIcon,
-      );
-
-      embed
-        .setDescription(
-          `${description}\n\n${details}\n\nType - ${pokemonTypes}`,
-        )
-        .setImage(payload.pokemonImage)
-        .setFooter({ text: `Caught: ${new Date()}` });
-
-      const savedCatch = await createCatch({
-        discord_id: interaction.user.id,
-        original_trainer: interaction.user.id,
-        pokemon_id: payload.id,
-        gender: payload.gender,
-        variant: 'normal',
-        shiny: payload.shiny,
-        ball_used: pokeball.type,
-      });
-
-      if (!savedCatch) {
-        // Refund the ball and keep the encounter so the user can try again
-        await setInventoryBalls(interaction.user.id, {
-          [pokeball.type]: inventory.balls[pokeball.type],
-        });
-
-        await interaction.reply({
-          content: COPY.ERROR.GENERIC,
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
-
-      deleteEncounter(interaction.user.id);
-
+    // A double-click sends two throws at once; ignore the second until the first finishes
+    if (!startThrow(interaction.user.id)) {
       await interaction.deferUpdate();
-      await interaction.editReply({ embeds: [embed], components: [] });
-
       return;
     }
 
-    payload.attempts -= 1;
-
-    const title = `A wild ${payload.shiny ? 'Shiny ' : ''}${payload.name} appeared!`;
-    const titleLost = `${payload.shiny ? 'Shiny ' : ''}${payload.name} ran away!`;
-
-    const description =
-      payload.attempts < 2
-        ? 'That was so close! Should we try again?'
-        : 'The Pokémon broke free! Try again?';
-
-    const embed = renderEmbedHeader(
-      title,
-      payload.authorIcon,
-      payload.pokemonIcon,
-    );
-
-    if (payload.attempts === 0) {
-      deleteEncounter(interaction.user.id);
-
-      embed
-        .setTitle(titleLost)
-        .setDescription(FLEE_PROMPTS[payload.rarity])
-        .setFooter({ text: `Seen: ${new Date()}` });
-
-      await interaction.deferUpdate();
-      await interaction.editReply({ embeds: [embed], components: [] });
-      return;
+    try {
+      await throwBall(interaction, pokeball, payload);
+    } finally {
+      endThrow(interaction.user.id);
     }
-
-    embed
-      .setDescription(description)
-      .setImage(payload.pokemonImage)
-      .setFooter({
-        text: `Rarity: ${rarityLabel}  |  Gender: ${genderLabel}  |  Variant: ${variantLabel}`,
-      });
-
-    const row = await getExploreActions(interaction.user.id);
-
-    await interaction.deferUpdate();
-    await interaction.editReply({ embeds: [embed], components: [row] });
   },
   onRunClick: async (interaction: ButtonInteraction) => {
     const payload = getEncounter(interaction.user.id);
@@ -330,6 +354,12 @@ export const Explore = {
     // The encounter was cancelled, fled, or lost to a restart: clear its leftover buttons
     if (!payload) {
       await interaction.update({ components: [] });
+      return;
+    }
+
+    // Let a throw in progress finish first; it may catch the Pokémon
+    if (isThrowing(interaction.user.id)) {
+      await interaction.deferUpdate();
       return;
     }
 

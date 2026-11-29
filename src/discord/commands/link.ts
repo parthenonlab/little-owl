@@ -73,15 +73,23 @@ export const AccountLink = {
       return;
     }
 
-    let points = user.cash + twitchUser.cash;
-
-    await setDiscordUser(interaction.user.id, {
+    const merged = await setDiscordUser(interaction.user.id, {
       twitch_id: twitchUser.twitch_id,
       twitch_username: twitchUser.twitch_username,
-      cash: points,
+      cash: user.cash + twitchUser.cash,
+      sub_months: Math.max(user.sub_months, twitchUser.sub_months),
     });
 
-    if (userId) await deleteUser(userId);
+    // Keep the Twitch record if the merge failed, so nothing is lost
+    if (!merged) {
+      await interaction.reply({
+        content: COPY.ERROR.GENERIC,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    await deleteUser(twitchUser.user_id);
 
     await interaction.reply({
       content: TEXT.RESPONSES.SUCCESS,

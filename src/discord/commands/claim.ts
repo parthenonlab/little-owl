@@ -8,7 +8,7 @@ import {
 
 import { COLORS, CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
 import { logger } from '@/lib/logger';
-import { getActivity, updateActivity } from '@/services/activity';
+import { getActivity, startCooldown } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
 
 import { reply } from '../helpers';
@@ -38,19 +38,37 @@ export const Claim = {
     interaction: ChatInputCommandInteraction,
     member: GuildMember,
   ) => {
-    const claimActivity = await getActivity(interaction.user.id, 'claim');
     const now = new Date();
-    const lastUsed = claimActivity?.last_used;
 
-    if (
-      lastUsed &&
-      now.getTime() - lastUsed.getTime() < ECONOMY.CLAIM.COOLDOWN_MS
-    ) {
-      const nextClaim = new Date(
-        lastUsed.getTime() + ECONOMY.CLAIM.COOLDOWN_MS,
-      );
+    // Checks and starts the cooldown in one update, so two claims at once can't both pass
+    const started = await startCooldown(
+      interaction.user.id,
+      'claim',
+      ECONOMY.CLAIM.COOLDOWN_MS,
+      now,
+    );
+
+    if (!started) {
+      const lastUsed = (await getActivity(interaction.user.id, 'claim'))
+        ?.last_used;
+
+      if (
+        lastUsed &&
+        now.getTime() - lastUsed.getTime() < ECONOMY.CLAIM.COOLDOWN_MS
+      ) {
+        const nextClaim = new Date(
+          lastUsed.getTime() + ECONOMY.CLAIM.COOLDOWN_MS,
+        );
+        reply({
+          content: `You already claimed today. Next claim available <t:${Math.floor(nextClaim.getTime() / 1000)}:R>.`,
+          ephemeral: true,
+          interaction,
+        });
+        return;
+      }
+
       reply({
-        content: `You already claimed today. Next claim available <t:${Math.floor(nextClaim.getTime() / 1000)}:R>.`,
+        content: COPY.ERROR.GENERIC,
         ephemeral: true,
         interaction,
       });
@@ -68,19 +86,6 @@ export const Claim = {
       : 0;
     const total =
       ECONOMY.CLAIM.BASE + twitchBonus + discordSubBonus + nitroBonus;
-
-    const updated = await updateActivity(interaction.user.id, {
-      $set: { 'claim.last_used': now },
-    });
-
-    if (!updated) {
-      reply({
-        content: COPY.ERROR.GENERIC,
-        ephemeral: true,
-        interaction,
-      });
-      return;
-    }
 
     await incDiscordUser(interaction.user.id, 'cash', total);
 

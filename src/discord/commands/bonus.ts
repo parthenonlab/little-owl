@@ -31,10 +31,11 @@ export const Bonus = {
         .setDescription(TEXT.OPTIONS.USER.DESCRIPTION)
         .setRequired(true),
     )
-    .addNumberOption(option =>
+    .addIntegerOption(option =>
       option
         .setName(TEXT.OPTIONS.AMOUNT.NAME)
         .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
+        .setMinValue(1)
         .setRequired(true),
     ),
   feature: 'bonus' as const,

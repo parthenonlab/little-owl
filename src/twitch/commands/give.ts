@@ -2,7 +2,7 @@ import { UserDocument } from '@parthenonlab/models';
 
 import { COPY } from '@/constants';
 import { getCurrency } from '@/lib/utils';
-import { incTwitchUser } from '@/services/user';
+import { incTwitchUser, spendTwitchUserCash } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
@@ -29,15 +29,21 @@ export const onGive = async (
     }`,
   };
 
+  if (user.twitch_id === recipient.twitch_id) return;
   if (user.cash < 1) return say(replies.noPoints);
   if (user.cash < value) return say(replies.notEnough);
 
-  if (user.twitch_id && recipient.twitch_id) {
-    await incTwitchUser(user.twitch_id, 'cash', -value);
-    await incTwitchUser(recipient.twitch_id, 'cash', value);
+  if (!user.twitch_id || !recipient.twitch_id) return;
 
-    await say(replies.success);
+  // Take the silver first, so two gives at once can't spend the same silver
+  if (!(await spendTwitchUserCash(user.twitch_id, value))) {
+    return say(replies.notEnough);
   }
 
-  return;
+  if (!(await incTwitchUser(recipient.twitch_id, 'cash', value))) {
+    await incTwitchUser(user.twitch_id, 'cash', value);
+    return;
+  }
+
+  await say(replies.success);
 };

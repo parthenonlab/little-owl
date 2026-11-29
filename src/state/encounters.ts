@@ -41,6 +41,39 @@ export const deleteEncounter = (discordId: string) => {
   encounters.delete(discordId);
 };
 
+/** Users with a ball throw in progress, so a double-click can't throw twice at once. */
+const throwing = new Set<string>();
+
+/**
+ * Mark a throw as started for the user.
+ *
+ * @param discordId - The user's Discord ID.
+ * @returns `false` if a throw is already in progress.
+ */
+export const startThrow = (discordId: string) => {
+  if (throwing.has(discordId)) return false;
+
+  throwing.add(discordId);
+  return true;
+};
+
+/**
+ * Check whether the user has a throw in progress.
+ *
+ * @param discordId - The user's Discord ID.
+ * @returns `true` if a throw is in progress.
+ */
+export const isThrowing = (discordId: string) => throwing.has(discordId);
+
+/**
+ * Mark the user's throw as finished.
+ *
+ * @param discordId - The user's Discord ID.
+ */
+export const endThrow = (discordId: string) => {
+  throwing.delete(discordId);
+};
+
 /**
  * End every encounter. Used when explore is turned off, and by tests.
  *
@@ -49,5 +82,6 @@ export const deleteEncounter = (discordId: string) => {
 export const clearEncounters = () => {
   const count = encounters.size;
   encounters.clear();
+  throwing.clear();
   return count;
 };
