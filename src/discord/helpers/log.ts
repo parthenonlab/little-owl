@@ -28,7 +28,7 @@ const LOG_DESTINATIONS = {
     channel: CONFIG.CHANNELS.LOGS.MODERATION,
     color: COLORS.YELLOW,
   },
-  // Shares the accounts channel; the color tells them apart
+  /** Shares the accounts channel; the color tells them apart. */
   settings: {
     channel: CONFIG.CHANNELS.LOGS.ACCOUNTS,
     color: COLORS.PURPLE,

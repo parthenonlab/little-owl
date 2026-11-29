@@ -3,7 +3,7 @@ import { model, Schema, SchemaDefinition } from 'mongoose';
 import { FEATURES } from '@/constants/features';
 import { Features, Settings } from '@/interfaces/settings';
 
-// No defaults: a missing feature is treated as off by the settings store
+/** No defaults: a missing feature is treated as off by the settings store. */
 const featuresSchema = new Schema<Features>(
   Object.fromEntries(
     FEATURES.map(feature => [feature, { type: Boolean }]),

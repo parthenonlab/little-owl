@@ -4,7 +4,7 @@ import { truncateAtWord } from '@/lib/utils';
 
 import { discordUserFooter, log } from '../helpers';
 
-// Keeps both versions within the 4096-character embed description limit
+/** Keeps both versions within the 4096-character embed description limit. */
 const MAX_CONTENT_LENGTH = 1800;
 
 const formatContent = (content: string | null) =>

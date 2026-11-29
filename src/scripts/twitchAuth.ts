@@ -18,7 +18,7 @@ import { requireEnv } from '@/lib/config/env';
 import { toTokenFields } from '@/lib/utils/twitchToken';
 import { TokenModel } from '@/models/token';
 
-// Keep in sync with the Scopes table in docs/twitch.md
+/** Keep in sync with the Scopes table in docs/twitch.md. */
 const SCOPES = [
   'user:read:chat',
   'user:write:chat',

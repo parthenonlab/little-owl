@@ -9,7 +9,7 @@ import { truncateAtWord } from '@/lib/utils';
 
 import { log } from '../helpers';
 
-// Keeps the list within the 4096-character embed description limit
+/** Keeps the list within the 4096-character embed description limit. */
 const MAX_LIST_LENGTH = 3500;
 const MAX_LINE_LENGTH = 200;
 

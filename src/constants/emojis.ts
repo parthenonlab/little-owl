@@ -2,7 +2,7 @@ export const EMOJIS = {
   CURRENCY: '<:silver:1401279198571790346>',
   CURRENCY_TAILS: '<:silver_reverse:1401279283040620606>',
   CUSTOM: {
-    // Animated emojis have an extra "a" before the name
+    /** Animated emojis have an extra "a" before the name. */
     ARRIVE: '<a:athena1Arrive:1251686415603863562>',
     BOT: '<:athena1Bot:1092867248814821466>',
     OWL: '<:owlSub:1213997322586038352>',
