@@ -26,9 +26,6 @@ export const fake = <T>(fields: FakeFields<T>): T => fields as T;
 export const makeBotState = (overrides: Partial<BotState> = {}): BotState => ({
   activityIndex: 0,
   cooldowns: { stream: new Date(0) },
-  reminderIndex: 0,
   timers: [],
-  twitch: { botId: '143', broadcasterId: '999' },
-  twitchChatQueue: 0,
   ...overrides,
 });

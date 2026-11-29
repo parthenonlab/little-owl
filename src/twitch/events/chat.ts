@@ -10,7 +10,6 @@ import {
 } from '@/constants';
 
 import { log } from '@/discord/helpers';
-import { BotState } from '@/interfaces/bot';
 import { getCurrency, isNumber, parseSubMonths } from '@/lib/utils';
 
 import {
@@ -20,6 +19,8 @@ import {
   setTwitchUser,
 } from '@/services/user';
 
+import { getTwitchIds, incChatCount } from '@/state/twitch';
+
 import { onBonus, onGamble, onGive } from '../commands';
 import { say } from '../helpers/say';
 
@@ -27,15 +28,11 @@ import { onCheer } from './cheer';
 
 const infoCommands = ['bsky', 'discord', 'dstmods', 'steam', 'switch', 'web'];
 
-export const onChat = async (
-  state: BotState,
-  event: EventSubChannelChatMessageEvent,
-) => {
+export const onChat = async (event: EventSubChannelChatMessageEvent) => {
   const { chatterDisplayName, chatterId, chatterName } = event;
   const message = event.messageText;
-  const ids = state.twitch;
 
-  if (chatterId === ids.botId) return;
+  if (chatterId === getTwitchIds().botId) return;
   if (IGNORE_LIST.includes(chatterName)) return;
 
   if (event.isCheer) return onCheer(event);
@@ -88,30 +85,28 @@ export const onChat = async (
 
     if (command === COPY.POINTS.NAME) {
       return say(
-        ids,
         `${chatterDisplayName} you have ${user.cash} ${getCurrency(user.cash)}`,
       );
     }
 
     if (infoCommands.includes(command)) {
-      return say(ids, COPY.INFO[command]);
+      return say(COPY.INFO[command]);
     }
 
     if (command === COPY.LURK.NAME) {
       return say(
-        ids,
         `${chatterDisplayName} has disappeared into the shadows ${EMOTES.LURK.DEFAULT}`,
       );
     }
 
     if (command === COPY.COMMANDS.NAME) {
-      return say(ids, URLS.COMMANDS);
+      return say(URLS.COMMANDS);
     }
 
     // commands that expect at least one (1) argument
 
     if (command === COPY.GAMBLE.NAME) {
-      return onGamble(ids, user, args);
+      return onGamble(user, args);
     }
 
     // commands that expect a recipient in the argument
@@ -122,7 +117,6 @@ export const onChat = async (
 
     if (command === COPY.HUG.NAME) {
       return say(
-        ids,
         `${EMOTES.HUG.LEFT} ${chatterDisplayName} hugs ${recipientName} ${EMOTES.HUG.RIGHT}`,
       );
     }
@@ -142,18 +136,18 @@ export const onChat = async (
     if (!recipient) return;
 
     if (command === COPY.GIVE.NAME) {
-      return onGive(ids, user, recipient, value);
+      return onGive(user, recipient, value);
     }
 
     if (command === COPY.BONUS.NAME) {
       if (chatterId !== event.broadcasterId) return;
-      return onBonus(ids, recipient, value);
+      return onBonus(recipient, value);
     }
   }
 
   // if message is not a command
 
-  state.twitchChatQueue += 1;
+  incChatCount();
 
   const words = message.split(/ +/g);
   const pattern = /[A-Za-z].{2,}/;

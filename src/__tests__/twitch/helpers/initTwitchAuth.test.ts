@@ -17,6 +17,7 @@ import { helix, twitchAuth } from '@/lib/clients';
 import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
 import { getTwitchToken, saveTwitchToken } from '@/services/token';
+import { getTwitchIds, resetTwitchState } from '@/state/twitch';
 import { initTwitchAuth } from '@/twitch/helpers/initTwitchAuth';
 
 const getUsersByNames = helix.users.getUsersByNames as jest.Mock;
@@ -36,6 +37,7 @@ describe('initTwitchAuth', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetTwitchState();
     process.env = { ...env };
     delete process.env.STAGING;
     mockGetENV.mockReturnValue({
@@ -53,11 +55,10 @@ describe('initTwitchAuth', () => {
     process.env = env;
   });
 
-  it('adds the stored token for the bot and returns both IDs', async () => {
-    await expect(initTwitchAuth()).resolves.toEqual({
-      botId: '143',
-      broadcasterId: '999',
-    });
+  it('adds the stored token for the bot and stores both IDs', async () => {
+    await initTwitchAuth();
+
+    expect(getTwitchIds()).toEqual({ botId: '143', broadcasterId: '999' });
 
     expect(getUsersByNames).toHaveBeenCalledWith(['littleowl', 'athena']);
     expect(getToken).toHaveBeenCalledWith('143');

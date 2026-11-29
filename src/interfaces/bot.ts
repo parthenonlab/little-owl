@@ -6,10 +6,7 @@ export interface BotState {
   cooldowns: {
     stream: Date;
   };
-  reminderIndex: number;
   timers: ScheduledTask[];
-  twitch: TwitchIds;
-  twitchChatQueue: number;
 }
 
 export interface TwitchIds {

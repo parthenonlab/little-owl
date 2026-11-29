@@ -23,6 +23,7 @@ import { connectDatabase, sleepTime } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
 import { scheduleTasks } from '@/scheduler';
 import { loadShopStock } from '@/state/shop';
+import { getTwitchIds } from '@/state/twitch';
 import * as te from '@/twitch/events';
 import { initTwitchAuth } from '@/twitch/helpers';
 
@@ -31,10 +32,7 @@ const state: BotState = {
   cooldowns: {
     stream: new Date(),
   },
-  reminderIndex: 0,
   timers: [],
-  twitch: { botId: '', broadcasterId: '' },
-  twitchChatQueue: 0,
 };
 
 /** Add a Discord.js listener whose errors are logged with the event name. */
@@ -88,12 +86,12 @@ const addTwitchListeners = () => {
     ),
   );
 
-  const { botId, broadcasterId } = state.twitch;
+  const { botId, broadcasterId } = getTwitchIds();
 
   eventsub.onChannelChatMessage(
     broadcasterId,
     botId,
-    safeEventSub('channel.chat.message', event => te.onChat(state, event)),
+    safeEventSub('channel.chat.message', te.onChat),
   );
   eventsub.onChannelChatNotification(
     broadcasterId,
@@ -145,7 +143,7 @@ const addCrashListeners = () => {
  */
 const initTwitch = async (): Promise<boolean> => {
   try {
-    state.twitch = await initTwitchAuth();
+    await initTwitchAuth();
     logger.info('Twitch auth initialized');
     return true;
   } catch (error) {

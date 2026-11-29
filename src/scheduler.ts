@@ -21,7 +21,7 @@ export const scheduleTasks = (state: BotState) => {
       '0,30 * * * *',
       safe('activityAndReminder', async () => {
         updateBotActivity(state);
-        await chatReminder(state);
+        await chatReminder();
       }),
     ),
   );

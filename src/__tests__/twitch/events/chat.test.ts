@@ -24,11 +24,12 @@ import {
   setTwitchUser,
 } from '@/services/user';
 
+import { getChatCount, resetTwitchState, setTwitchIds } from '@/state/twitch';
 import { onBonus, onGamble, onGive } from '@/twitch/commands';
 import { onChat } from '@/twitch/events/chat';
 import { say } from '@/twitch/helpers/say';
 
-import { fake, makeBotState } from '../../fixtures';
+import { fake } from '../../fixtures';
 
 const IDS = { botId: '143', broadcasterId: '999' };
 const USER = { cash: 50, sub_months: 3 };
@@ -50,93 +51,85 @@ const makeEvent = (
     ...overrides,
   });
 
-const makeState = () => makeBotState({ twitch: IDS });
-
 describe('onChat', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetTwitchState();
+    setTwitchIds(IDS);
     (findOrCreateTwitchUser as jest.Mock).mockResolvedValue(USER);
   });
 
   it('ignores the bot itself', async () => {
-    await onChat(makeState(), makeEvent({ chatterId: IDS.botId }));
+    await onChat(makeEvent({ chatterId: IDS.botId }));
 
     expect(findOrCreateTwitchUser).not.toHaveBeenCalled();
   });
 
   it('ignores users on the ignore list', async () => {
-    await onChat(makeState(), makeEvent({ chatterName: 'nightbot' }));
+    await onChat(makeEvent({ chatterName: 'nightbot' }));
 
     expect(findOrCreateTwitchUser).not.toHaveBeenCalled();
   });
 
   it('logs cheers without counting them as chat', async () => {
-    const state = makeState();
-
-    await onChat(state, makeEvent({ isCheer: true, bits: 100 }));
+    await onChat(makeEvent({ isCheer: true, bits: 100 }));
 
     expect((log as jest.Mock).mock.calls[0][0].description).toContain(
       'owlfan cheered 100',
     );
     expect(findOrCreateTwitchUser).not.toHaveBeenCalled();
-    expect(state.twitchChatQueue).toBe(0);
+    expect(getChatCount()).toBe(0);
   });
 
   it('updates sub months from the subscriber badge when higher', async () => {
-    await onChat(makeState(), makeEvent({}, '7'));
+    await onChat(makeEvent({}, '7'));
 
     expect(setTwitchUser).toHaveBeenCalledWith('123', { sub_months: 7 });
   });
 
   it('does not lower sub months', async () => {
-    await onChat(makeState(), makeEvent({}, '2'));
+    await onChat(makeEvent({}, '2'));
 
     expect(setTwitchUser).not.toHaveBeenCalled();
   });
 
   it('converts a known channel point redemption to cash', async () => {
-    const state = makeState();
-
-    await onChat(
-      state,
-      makeEvent({ rewardId: CONFIG.TWITCH_REWARDS.REDEEM500 }),
-    );
+    await onChat(makeEvent({ rewardId: CONFIG.TWITCH_REWARDS.REDEEM500 }));
 
     expect(incTwitchUser).toHaveBeenCalledWith('123', 'cash', 500);
-    expect(state.twitchChatQueue).toBe(0);
+    expect(getChatCount()).toBe(0);
   });
 
   it('ignores unknown redemptions', async () => {
-    await onChat(makeState(), makeEvent({ rewardId: 'other-reward' }));
+    await onChat(makeEvent({ rewardId: 'other-reward' }));
 
     expect(incTwitchUser).not.toHaveBeenCalled();
   });
 
   it('replies to !points with the balance', async () => {
-    await onChat(makeState(), makeEvent({ messageText: '!points' }));
+    await onChat(makeEvent({ messageText: '!points' }));
 
     expect(say).toHaveBeenCalledWith(
-      IDS,
       expect.stringContaining('OwlFan you have 50'),
     );
   });
 
   it('replies to !lurk without the unsupported /me prefix', async () => {
-    await onChat(makeState(), makeEvent({ messageText: '!lurk' }));
+    await onChat(makeEvent({ messageText: '!lurk' }));
 
-    const message = (say as jest.Mock).mock.calls[0][1];
+    const message = (say as jest.Mock).mock.calls[0][0];
     expect(message.startsWith('OwlFan has disappeared')).toBe(true);
   });
 
   it('passes !gamble args to the gamble command', async () => {
-    await onChat(makeState(), makeEvent({ messageText: '!gamble 10' }));
+    await onChat(makeEvent({ messageText: '!gamble 10' }));
 
-    expect(onGamble).toHaveBeenCalledWith(IDS, USER, ['10']);
+    expect(onGamble).toHaveBeenCalledWith(USER, ['10']);
   });
 
   it('ignores recipient commands without an argument', async () => {
     await expect(
-      onChat(makeState(), makeEvent({ messageText: '!hug' })),
+      onChat(makeEvent({ messageText: '!hug' })),
     ).resolves.toBeUndefined();
 
     expect(say).not.toHaveBeenCalled();
@@ -146,41 +139,36 @@ describe('onChat', () => {
     const recipient = { twitch_id: '456' };
     (getTwitchUserByName as jest.Mock).mockResolvedValue(recipient);
 
-    await onChat(makeState(), makeEvent({ messageText: '!give @friend 5' }));
+    await onChat(makeEvent({ messageText: '!give @friend 5' }));
 
     expect(getTwitchUserByName).toHaveBeenCalledWith('friend');
-    expect(onGive).toHaveBeenCalledWith(IDS, USER, recipient, 5);
+    expect(onGive).toHaveBeenCalledWith(USER, recipient, 5);
   });
 
   it('only lets the broadcaster use !bonus', async () => {
     const recipient = { twitch_id: '456' };
     (getTwitchUserByName as jest.Mock).mockResolvedValue(recipient);
 
-    await onChat(makeState(), makeEvent({ messageText: '!bonus @friend 5' }));
+    await onChat(makeEvent({ messageText: '!bonus @friend 5' }));
     expect(onBonus).not.toHaveBeenCalled();
 
     await onChat(
-      makeState(),
       makeEvent({ chatterId: '999', messageText: '!bonus @friend 5' }),
     );
-    expect(onBonus).toHaveBeenCalledWith(IDS, recipient, 5);
+    expect(onBonus).toHaveBeenCalledWith(recipient, 5);
   });
 
   it('counts chat messages and awards cash for valid ones', async () => {
-    const state = makeState();
+    await onChat(makeEvent());
 
-    await onChat(state, makeEvent());
-
-    expect(state.twitchChatQueue).toBe(1);
+    expect(getChatCount()).toBe(1);
     expect(incTwitchUser).toHaveBeenCalledWith('123', 'cash', 1);
   });
 
   it('counts short messages without awarding cash', async () => {
-    const state = makeState();
+    await onChat(makeEvent({ messageText: 'hi' }));
 
-    await onChat(state, makeEvent({ messageText: 'hi' }));
-
-    expect(state.twitchChatQueue).toBe(1);
+    expect(getChatCount()).toBe(1);
     expect(incTwitchUser).not.toHaveBeenCalled();
   });
 });
