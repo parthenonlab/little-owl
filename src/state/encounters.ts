@@ -41,7 +41,13 @@ export const deleteEncounter = (discordId: string) => {
   encounters.delete(discordId);
 };
 
-/** Remove all encounters. For tests. */
-export const resetEncounters = () => {
+/**
+ * End every encounter. Used when explore is turned off, and by tests.
+ *
+ * @returns How many encounters were ended.
+ */
+export const clearEncounters = () => {
+  const count = encounters.size;
   encounters.clear();
+  return count;
 };

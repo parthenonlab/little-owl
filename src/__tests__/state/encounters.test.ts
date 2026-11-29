@@ -1,17 +1,17 @@
 import { PokemonExplorePayload } from '@/interfaces/pokemon';
 
 import {
+  clearEncounters,
   deleteEncounter,
   getEncounter,
   hasEncounter,
-  resetEncounters,
   setEncounter,
 } from '@/state/encounters';
 
 const encounter = { id: 25, name: 'Pikachu' } as PokemonExplorePayload;
 
 describe('encounters state', () => {
-  beforeEach(() => resetEncounters());
+  beforeEach(() => clearEncounters());
 
   it('stores and returns an encounter by Discord ID', () => {
     setEncounter('42', encounter);
@@ -30,11 +30,11 @@ describe('encounters state', () => {
     expect(getEncounter('42')).toBeUndefined();
   });
 
-  it('clears all encounters on reset', () => {
+  it('clears all encounters and returns how many there were', () => {
     setEncounter('42', encounter);
     setEncounter('43', encounter);
 
-    resetEncounters();
+    expect(clearEncounters()).toBe(2);
 
     expect(hasEncounter('42')).toBe(false);
     expect(hasEncounter('43')).toBe(false);

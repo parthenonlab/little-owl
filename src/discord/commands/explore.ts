@@ -201,11 +201,9 @@ export const Explore = {
   ) => {
     const payload = getEncounter(interaction.user.id);
 
+    // The encounter was cancelled, fled, or lost to a restart: clear its leftover buttons
     if (!payload) {
-      await interaction.reply({
-        content: COPY.ERROR.GENERIC,
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.update({ components: [] });
       return;
     }
 
@@ -329,11 +327,9 @@ export const Explore = {
   onRunClick: async (interaction: ButtonInteraction) => {
     const payload = getEncounter(interaction.user.id);
 
+    // The encounter was cancelled, fled, or lost to a restart: clear its leftover buttons
     if (!payload) {
-      await interaction.reply({
-        content: COPY.ERROR.GENERIC,
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.update({ components: [] });
       return;
     }
 

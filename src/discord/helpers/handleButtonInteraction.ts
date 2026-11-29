@@ -2,6 +2,7 @@ import { ButtonInteraction } from 'discord.js';
 
 import { POKEBALLS } from '@/constants/pokemon';
 import { findOrCreateDiscordUser } from '@/services/user';
+import { isFeatureEnabled } from '@/state/settings';
 
 import * as dc from '../commands';
 
@@ -24,7 +25,11 @@ export const handleButtonInteraction = async (
 
   // command: explore
   if (command === dc.Explore.getName()) {
-    if (!(await checkFeatureEnabled(dc.Explore.feature, interaction))) return;
+    // Turning explore off cancels every encounter, so remove the buttons instead of replying
+    if (!isFeatureEnabled(dc.Explore.feature)) {
+      return interaction.update({ components: [] });
+    }
+
     if (option === 'run') return dc.Explore.onRunClick(interaction);
 
     const pokeball = POKEBALLS.find(ball => ball.type === option)!;

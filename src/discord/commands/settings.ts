@@ -3,6 +3,7 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 import { COPY, FEATURES } from '@/constants';
 import { Feature } from '@/interfaces/settings';
 import { getENV } from '@/lib/config';
+import { clearEncounters } from '@/state/encounters';
 import { getFeatures, setFeatureEnabled } from '@/state/settings';
 
 import { log, reply } from '../helpers';
@@ -71,10 +72,15 @@ const toggleSetting = async (interaction: ChatInputCommandInteraction) => {
     return reply({ content: COPY.ERROR.GENERIC, ephemeral: true, interaction });
   }
 
-  await reply({
-    content: `\`${value}\` is now ${label(enabled)}.`,
-    interaction,
-  });
+  let content = `\`${value}\` is now ${label(enabled)}.`;
+
+  // Encounters can't be finished while explore is off, so end them instead of leaving them stuck
+  if (value === 'explore' && !enabled) {
+    const cleared = clearEncounters();
+    if (cleared > 0) content += ` Cancelled ${cleared} active encounter(s).`;
+  }
+
+  await reply({ content, interaction });
 
   await log({
     type: 'settings',

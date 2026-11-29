@@ -9,8 +9,20 @@ import { ChatInputCommandInteraction } from 'discord.js';
 import { COPY } from '@/constants';
 import { Settings } from '@/discord/commands/settings';
 import { log, reply } from '@/discord/helpers';
+import { PokemonExplorePayload } from '@/interfaces/pokemon';
 import { setFeature } from '@/services/settings';
-import { isFeatureEnabled, resetSettings } from '@/state/settings';
+
+import {
+  clearEncounters,
+  hasEncounter,
+  setEncounter,
+} from '@/state/encounters';
+
+import {
+  isFeatureEnabled,
+  resetSettings,
+  setFeatureEnabled,
+} from '@/state/settings';
 
 import { fake } from '../../fixtures';
 
@@ -42,6 +54,7 @@ describe('Settings', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetSettings();
+    clearEncounters();
     saveFeature.mockResolvedValue({});
   });
 
@@ -74,6 +87,34 @@ describe('Settings', () => {
       type: 'settings',
       description: 'athena turned `gamble` on.',
     });
+  });
+
+  it('cancels every encounter when explore is turned off', async () => {
+    await setFeatureEnabled('explore', true);
+    setEncounter('1', {} as PokemonExplorePayload);
+    setEncounter('2', {} as PokemonExplorePayload);
+
+    await Settings.execute(
+      makeInteraction({ feature: 'explore', enabled: false }),
+    );
+
+    expect(hasEncounter('1')).toBe(false);
+    expect(hasEncounter('2')).toBe(false);
+    expect(replyContent().content).toBe(
+      '`explore` is now off. Cancelled 2 active encounter(s).',
+    );
+  });
+
+  it('keeps encounters when another feature is turned off', async () => {
+    await setFeatureEnabled('shop', true);
+    setEncounter('1', {} as PokemonExplorePayload);
+
+    await Settings.execute(
+      makeInteraction({ feature: 'shop', enabled: false }),
+    );
+
+    expect(hasEncounter('1')).toBe(true);
+    expect(replyContent().content).toBe('`shop` is now off.');
   });
 
   it('does nothing when the feature already has that value', async () => {
