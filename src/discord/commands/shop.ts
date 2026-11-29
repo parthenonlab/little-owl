@@ -20,10 +20,16 @@ import { PokeballObject } from '@/interfaces/pokemon';
 import { logger } from '@/lib/logger';
 import { formatNumberToCode, formatNumberToString } from '@/lib/utils';
 
-import { findOrCreateInventory, setInventoryBalls } from '@/services/inventory';
+import { findOrCreateInventory, incInventoryBalls } from '@/services/inventory';
 import { incDiscordUser } from '@/services/user';
 import { hasEncounter } from '@/state/encounters';
-import { getShopStock, updateShopStock } from '@/state/shop';
+
+import {
+  getShopStock,
+  releaseShopStock,
+  reserveShopStock,
+  updateShopStock,
+} from '@/state/shop';
 
 import { getInventorySpace, getShopActions, reply } from '../helpers';
 
@@ -231,14 +237,23 @@ export const Shop = {
       return;
     }
 
+    // Another purchase may have taken the stock during the awaits above
+    if (!reserveShopStock(pokeball.type, amount)) {
+      await interaction.reply({
+        content: `Sorry, we only have ${getShopStock()[pokeball.type]} ${pokeball.label} in stock.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     const [updatedUser, updatedInventory] = await Promise.all([
       incDiscordUser(interaction.user.id, 'cash', -totalPrice),
-      setInventoryBalls(interaction.user.id, {
-        [pokeball.type]: inventory.balls[pokeball.type] + amount,
-      }),
+      incInventoryBalls(interaction.user.id, pokeball.type, amount),
     ]);
 
     if (!updatedUser || !updatedInventory) {
+      releaseShopStock(pokeball.type, amount);
+
       await interaction.reply({
         content: COPY.ERROR.GENERIC,
         flags: MessageFlags.Ephemeral,
@@ -246,9 +261,9 @@ export const Shop = {
       return;
     }
 
-    // Re-read the stock: it may have changed during the awaits above
+    // Save the reserved stock; read it again in case a restock ran during the awaits
     await updateShopStock({
-      [pokeball.type]: getShopStock()[pokeball.type] - amount,
+      [pokeball.type]: getShopStock()[pokeball.type],
     });
 
     const availableSpace = getInventorySpace(updatedInventory);

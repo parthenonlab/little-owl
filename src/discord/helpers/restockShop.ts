@@ -38,7 +38,7 @@ export const restockShopDaily = async () => {
 
 /** Restocks masterballs to their default stock once they sell out. */
 export const restockShopWeekly = async () => {
-  if (getShopStock().masterball !== 0) return;
+  if (getShopStock().masterball > 0) return;
 
   await updateShopStock({ masterball: DEFAULT_SHOP_STATE.masterball });
   await sendRestockMessage('A Master Ball is now available!');

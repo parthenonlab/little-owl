@@ -9,6 +9,8 @@ import { findOrCreateShop, setShopStock } from '@/services/shop';
 import {
   getShopStock,
   loadShopStock,
+  releaseShopStock,
+  reserveShopStock,
   resetShopStock,
   updateShopStock,
 } from '@/state/shop';
@@ -57,5 +59,26 @@ describe('shop state', () => {
 
     expect(getShopStock()).toEqual({ ...DEFAULT_SHOP_STATE, pokeball: 5 });
     expect(setShopStock).toHaveBeenCalledWith({ pokeball: 5 });
+  });
+
+  it('reserves stock in memory without saving', () => {
+    expect(reserveShopStock('masterball', 1)).toBe(true);
+
+    expect(getShopStock().masterball).toBe(0);
+    expect(setShopStock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reservation larger than the stock', () => {
+    expect(reserveShopStock('masterball', 1)).toBe(true);
+    expect(reserveShopStock('masterball', 1)).toBe(false);
+
+    expect(getShopStock().masterball).toBe(0);
+  });
+
+  it('returns released stock', () => {
+    reserveShopStock('pokeball', 10);
+    releaseShopStock('pokeball', 10);
+
+    expect(getShopStock().pokeball).toBe(DEFAULT_SHOP_STATE.pokeball);
   });
 });
