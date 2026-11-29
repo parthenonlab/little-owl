@@ -1,10 +1,3 @@
-import { version } from 'process';
-
-if (parseInt(version.slice(1).split('.')[0], 10) < 22) {
-  console.error('🦉 Error: Node Version 22 or Higher Is Required');
-  process.exit(1);
-}
-
 require('dotenv').config();
 
 import { ClientEvents } from 'discord.js';

@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - [nvm](https://github.com/nvm-sh/nvm) and [yarn](https://classic.yarnpkg.com/)
-- Node.js from `.nvmrc` (run `nvm use`). The bot refuses to start on Node versions below 22.
+- Node.js from `.nvmrc` (run `nvm use`). `yarn install` refuses to run on Node versions below 26 (`engines` in `package.json`).
 - Access to the MongoDB cluster, the Discord application, and the Twitch application (ask Athena)
 
 ## Install
