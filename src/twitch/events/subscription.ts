@@ -3,6 +3,11 @@ import { EventSubChannelChatSubNotificationEvent } from '@twurple/eventsub-base'
 import { log } from '@/discord/helpers';
 import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
+/**
+ * Log a new sub to the Twitch notifications channel and make sure the subscriber's sub months are at least 1.
+ *
+ * @param event - The sub notification.
+ */
 export const onSubscription = async (
   event: EventSubChannelChatSubNotificationEvent,
 ) => {

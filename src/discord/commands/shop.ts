@@ -14,23 +14,23 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY } from '@/constants';
+import { COLORS, COPY } from '@/constants';
 import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
-import { BotState } from '@/interfaces/bot';
 import { PokeballObject } from '@/interfaces/pokemon';
 import { logger } from '@/lib/logger';
 import { formatNumberToCode, formatNumberToString } from '@/lib/utils';
 
 import { findOrCreateInventory, setInventoryBalls } from '@/services/inventory';
-import { setShopStock } from '@/services/shop';
 import { incDiscordUser } from '@/services/user';
+import { hasEncounter } from '@/state/encounters';
+import { getShopStock, updateShopStock } from '@/state/shop';
 
-import {
-  checkFeatureEnabled,
-  getInventorySpace,
-  getShopActions,
-  reply,
-} from '../helpers';
+import { getInventorySpace, getShopActions, reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'shop',
+  DESCRIPTION: `Browse the shop and buy items with your ${COPY.CURRENCY.PLURAL}!`,
+};
 
 const getNextDailyRestock = (): number => {
   const next = new Date();
@@ -56,16 +56,16 @@ const getNextWeeklyRestock = (): number => {
 };
 
 const renderShop = async (
-  state: BotState,
   user: UserDocument,
   availableSpace: number,
   avatarUrl: string,
 ) => {
   const shopIcon = `${POKEMON_IMAGE_URLS.base}/inventory/pokemart.png`;
+  const stock = getShopStock();
 
   const shopLines = POKEBALLS.map((ball: PokeballObject) => {
     const header = `${ball.emoji} ${ball.label.toUpperCase()}`;
-    const description = `Stock: \`${state.shop[ball.type]}\` - Price: ${formatNumberToCode(ball.price)}`;
+    const description = `Stock: \`${stock[ball.type]}\` - Price: ${formatNumberToCode(ball.price)}`;
     return `${header}\n\u2003\u2002${description}`;
   }).join('\n\n');
 
@@ -77,11 +77,11 @@ const renderShop = async (
   let row = null;
 
   if (availableSpace > 0) {
-    row = getShopActions(state.shop, user.discord_id!, user.cash);
+    row = getShopActions(stock, user.discord_id!, user.cash);
   }
 
   const botEmbed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Shopping...',
       iconURL: avatarUrl,
@@ -101,18 +101,16 @@ const renderShop = async (
 
 export const Shop = {
   data: new SlashCommandBuilder()
-    .setName(COPY.SHOP.NAME)
-    .setDescription(COPY.SHOP.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'shop' as const,
   execute: async (
-    state: BotState,
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('SHOP', interaction))) return;
-
-    if (state.exploreList.has(interaction.user.id)) {
+    if (hasEncounter(interaction.user.id)) {
       reply({
-        content: 'There is currently a Pokémon in front of you!',
+        content: COPY.ENCOUNTER_ACTIVE,
         ephemeral: true,
         interaction: interaction,
       });
@@ -133,7 +131,6 @@ export const Shop = {
     const availableSpace = getInventorySpace(inventory);
 
     const { botEmbed, row } = await renderShop(
-      state,
       user,
       availableSpace,
       interaction.user.displayAvatarURL(),
@@ -146,16 +143,15 @@ export const Shop = {
       });
     } catch (error) {
       logger.error(
-        { err: error, command: COPY.SHOP.NAME, discordId: interaction.user.id },
+        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
         'Failed to reply to command',
       );
     }
   },
   getName: (): string => {
-    return COPY.SHOP.NAME;
+    return TEXT.NAME;
   },
   onBuyClick: async (
-    state: BotState,
     interaction: ButtonInteraction,
     pokeball: PokeballObject,
   ) => {
@@ -169,7 +165,7 @@ export const Shop = {
               custom_id: 'amount',
               label: 'How many would you like to buy?',
               style: TextInputStyle.Short,
-              placeholder: `Enter Amount (Stock: ${state.shop[pokeball.type]})`,
+              placeholder: `Enter Amount (Stock: ${getShopStock()[pokeball.type]})`,
               min_length: 1,
               max_length: 7,
               required: true,
@@ -182,7 +178,6 @@ export const Shop = {
     await interaction.showModal(modal);
   },
   onModalSubmit: async (
-    state: BotState,
     interaction: ModalSubmitInteraction,
     user: UserDocument,
     pokeball: PokeballObject,
@@ -198,9 +193,11 @@ export const Shop = {
       return;
     }
 
-    if (amount > state.shop[pokeball.type]) {
+    const inStock = getShopStock()[pokeball.type];
+
+    if (amount > inStock) {
       await interaction.reply({
-        content: `Sorry, we only have ${state.shop[pokeball.type]} ${pokeball.label} in stock.`,
+        content: `Sorry, we only have ${inStock} ${pokeball.label} in stock.`,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -210,7 +207,7 @@ export const Shop = {
 
     if (totalPrice > user.cash) {
       await interaction.reply({
-        content: `You don't have enough ${CONFIG.CURRENCY.PLURAL} to buy ${amount} ${pokeball.label}.`,
+        content: `You don't have enough ${COPY.CURRENCY.PLURAL} to buy ${amount} ${pokeball.label}.`,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -249,14 +246,15 @@ export const Shop = {
       return;
     }
 
-    state.shop[pokeball.type] -= amount;
-    await setShopStock({ [pokeball.type]: state.shop[pokeball.type] });
+    // Re-read the stock: it may have changed during the awaits above
+    await updateShopStock({
+      [pokeball.type]: getShopStock()[pokeball.type] - amount,
+    });
 
     const availableSpace = getInventorySpace(updatedInventory);
 
     try {
       const { botEmbed, row } = await renderShop(
-        state,
         updatedUser,
         availableSpace,
         interaction.user.displayAvatarURL(),
@@ -278,7 +276,7 @@ export const Shop = {
       });
     } catch (error) {
       logger.error(
-        { err: error, command: COPY.SHOP.NAME, discordId: interaction.user.id },
+        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
         'Failed to update interaction',
       );
     }

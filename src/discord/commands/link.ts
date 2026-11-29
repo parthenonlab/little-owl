@@ -7,32 +7,47 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { COPY } from '@/constants';
+import { COPY, URLS } from '@/constants';
 import { deleteUser, getUser, setDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, log, reply } from '../helpers';
+import { log, reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'link',
+  DESCRIPTION: `Link your Twitch account to merge your ${COPY.CURRENCY.PLURAL}!`,
+  OPTIONS: {
+    CODE: { NAME: 'code', DESCRIPTION: 'Enter the account link code' },
+  },
+  RESPONSES: {
+    INVALID: `Invalid code. Login at ${URLS.HOME} via Twitch to get the right code.`,
+    LINKED_TWITCH:
+      'This Twitch account is already linked with another Discord account.',
+    LINKED_DISCORD:
+      'Your account is already linked with another Twitch account.',
+    SUCCESS: 'Success! Your accounts are now linked.',
+  },
+};
 
 export const AccountLink = {
   data: new SlashCommandBuilder()
-    .setName(COPY.LINK.NAME)
-    .setDescription(COPY.LINK.DESCRIPTION)
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION)
     .addStringOption((option: SlashCommandStringOption) =>
       option
-        .setName(COPY.LINK.OPTION_NAME)
-        .setDescription(COPY.LINK.OPTION_DESCRIPTION)
+        .setName(TEXT.OPTIONS.CODE.NAME)
+        .setDescription(TEXT.OPTIONS.CODE.DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'link' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('LINK', interaction))) return;
-
-    const code = interaction.options.get('code')?.value;
+    const code = interaction.options.get(TEXT.OPTIONS.CODE.NAME)?.value;
 
     if (user.twitch_id) {
       reply({
-        content: COPY.LINK.RESPONSES.LINKED_DISCORD,
+        content: TEXT.RESPONSES.LINKED_DISCORD,
         ephemeral: true,
         interaction: interaction,
       });
@@ -44,7 +59,7 @@ export const AccountLink = {
 
     if (!twitchUser) {
       await interaction.reply({
-        content: COPY.LINK.RESPONSES.INVALID,
+        content: TEXT.RESPONSES.INVALID,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -52,7 +67,7 @@ export const AccountLink = {
 
     if (twitchUser && twitchUser.discord_id) {
       await interaction.reply({
-        content: COPY.LINK.RESPONSES.LINKED_TWITCH,
+        content: TEXT.RESPONSES.LINKED_TWITCH,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -69,7 +84,7 @@ export const AccountLink = {
     if (userId) await deleteUser(userId);
 
     await interaction.reply({
-      content: COPY.LINK.RESPONSES.SUCCESS,
+      content: TEXT.RESPONSES.SUCCESS,
       flags: MessageFlags.Ephemeral,
     });
 
@@ -79,6 +94,6 @@ export const AccountLink = {
     });
   },
   getName: (): string => {
-    return COPY.LINK.NAME;
+    return TEXT.NAME;
   },
 };

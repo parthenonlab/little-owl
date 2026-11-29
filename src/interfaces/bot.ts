@@ -1,21 +1,4 @@
-import { CommandInteraction } from 'discord.js';
-import { ScheduledTask } from 'node-cron';
-
-import { PokemonExplorePayload } from './pokemon';
-import { ShopState } from './shop';
-
-export interface BotState {
-  activityIndex: number;
-  cooldowns: {
-    stream: Date;
-  };
-  exploreList: Map<string, PokemonExplorePayload>;
-  reminderIndex: number;
-  shop: ShopState;
-  timers: ScheduledTask[];
-  twitch: TwitchIds;
-  twitchChatQueue: number;
-}
+import { RepliableInteraction } from 'discord.js';
 
 export interface TwitchIds {
   botId: string;
@@ -27,7 +10,12 @@ export interface TwitchIds {
  * which forwards them to the errors channel.
  */
 export type LogType =
-  'accounts' | 'members' | 'messages' | 'moderation' | 'twitchNotifications';
+  | 'accounts'
+  | 'members'
+  | 'messages'
+  | 'moderation'
+  | 'settings'
+  | 'twitchNotifications';
 
 export type Platform = 'discord' | 'twitch';
 
@@ -53,5 +41,5 @@ export type ErrorLogProps = BaseLogProps;
 export interface ReplyProps {
   content: string;
   ephemeral?: boolean;
-  interaction: CommandInteraction;
+  interaction: RepliableInteraction;
 }

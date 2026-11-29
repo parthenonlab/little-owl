@@ -1,12 +1,18 @@
 import { EventSubChannelChatCommunitySubGiftNotificationEvent } from '@twurple/eventsub-base';
 
+import { COPY } from '@/constants';
 import { log } from '@/discord/helpers';
 
+/**
+ * Log a community gift (subs gifted to random viewers) to the Twitch notifications channel.
+ *
+ * @param event - The community gift notification.
+ */
 export const onSubMysteryGift = (
   event: EventSubChannelChatCommunitySubGiftNotificationEvent,
 ) => {
   const gifter = event.chatterIsAnonymous
-    ? 'An anonymous gifter'
+    ? COPY.ANONYMOUS_GIFTER
     : event.chatterName;
 
   log({

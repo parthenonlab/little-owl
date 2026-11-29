@@ -1,11 +1,12 @@
 import { Message } from 'discord.js';
 
-import { CONFIG, EMOJIS } from '@/constants';
+import { CONFIG, ECONOMY, EMOJIS } from '@/constants';
 import { discord } from '@/lib/clients';
-import { getENV, isFeatureEnabled } from '@/lib/config';
+import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
 import { truncateAtWord } from '@/lib/utils';
 import { findOrCreateDiscordUser, incDiscordUser } from '@/services/user';
+import { isFeatureEnabled } from '@/state/settings';
 
 import { fixTwitterLinks } from '../helpers';
 
@@ -19,7 +20,7 @@ const MAX_MESSAGE_LENGTH = 2000;
  * @returns True if the message was reposted and deleted.
  */
 const repostFixedTwitterLinks = async (message: Message): Promise<boolean> => {
-  if (!isFeatureEnabled('FIXVX')) return false;
+  if (!isFeatureEnabled('fixvx')) return false;
   if (!message.channel.isSendable()) return false;
 
   const fixed = fixTwitterLinks(message.content);
@@ -47,6 +48,12 @@ const repostFixedTwitterLinks = async (message: Message): Promise<boolean> => {
   }
 };
 
+/**
+ * Handle a new message: relay admin channel posts to the main server, repost
+ * x.com links via fixvx, react when the bot is mentioned, and reward chatting with silver.
+ *
+ * @param message - The new message.
+ */
 export const onMessageCreate = async (message: Message) => {
   if (!message.guild?.available) return;
   if (!message.channel.isTextBased()) return;
@@ -90,7 +97,6 @@ export const onMessageCreate = async (message: Message) => {
   const contentLowerCase = message.content.toLowerCase();
   const hasLittleOwl = owlRegex.test(contentLowerCase);
 
-  // add a reaction if the message mentions the bot
   if (
     !isReposted &&
     ((discord.user && message.mentions.has(discord.user)) || hasLittleOwl)
@@ -105,7 +111,9 @@ export const onMessageCreate = async (message: Message) => {
     words.length > 2 && words.some(word => wordRegex.test(word));
   const isValidAttachment = !!message.attachments.first();
 
-  const incAmount = isValidAttachment ? 2 : 1;
+  const incAmount = isValidAttachment
+    ? ECONOMY.CHAT_REWARD.DISCORD_ATTACHMENT
+    : ECONOMY.CHAT_REWARD.DISCORD;
   const isValid = isValidMsg || isValidAttachment;
 
   if (!isValid) return;

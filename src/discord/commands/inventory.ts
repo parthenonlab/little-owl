@@ -12,7 +12,7 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY } from '@/constants';
+import { COLORS, COPY } from '@/constants';
 import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
 import { InventoryDocument } from '@/interfaces/inventory';
 import { PokeballObject } from '@/interfaces/pokemon';
@@ -26,12 +26,12 @@ import {
 
 import { incDiscordUser } from '@/services/user';
 
-import {
-  checkFeatureEnabled,
-  getTotalBalls,
-  getUpgradePrice,
-  reply,
-} from '../helpers';
+import { getTotalBalls, getUpgradePrice, reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'inventory',
+  DESCRIPTION: 'Check your inventory',
+};
 
 const renderInventory = async (
   user: UserDocument,
@@ -55,7 +55,7 @@ const renderInventory = async (
   const capacityLine = `Total Capacity: \`${inventory.capacity}\` • Available Slots: \`${inventory.capacity - getTotalBalls(inventory.balls)}\``;
 
   const botEmbed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Inventory',
       iconURL: avatarUrl,
@@ -74,14 +74,13 @@ const renderInventory = async (
 
 export const Inventory = {
   data: new SlashCommandBuilder()
-    .setName(COPY.INVENTORY.NAME)
-    .setDescription(COPY.INVENTORY.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'inventory' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('INVENTORY', interaction))) return;
-
     const inventory = await findOrCreateInventory(interaction.user.id);
 
     if (!inventory) {
@@ -123,7 +122,7 @@ export const Inventory = {
       logger.error(
         {
           err: error,
-          command: COPY.INVENTORY.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
@@ -131,7 +130,7 @@ export const Inventory = {
     }
   },
   getName: (): string => {
-    return COPY.INVENTORY.NAME;
+    return TEXT.NAME;
   },
   onUpgradeClick: async (
     interaction: ButtonInteraction,
@@ -190,7 +189,7 @@ export const Inventory = {
       logger.error(
         {
           err: error,
-          command: COPY.INVENTORY.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to update interaction',

@@ -4,39 +4,50 @@ import {
   User,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode } from '@/lib/utils';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
+
+const TEXT = {
+  DESCRIPTION: `[Admin] Bonus reward ${COPY.CURRENCY.PLURAL} to a user`,
+  OPTIONS: {
+    USER: { NAME: 'user', DESCRIPTION: '[Admin] Enter recipient username' },
+    AMOUNT: {
+      NAME: 'amount',
+      DESCRIPTION: '[Admin] Enter a specific amount to give',
+    },
+  },
+};
 
 export const Bonus = {
   data: new SlashCommandBuilder()
-    .setName(COPY.BONUS.NAME)
-    .setDescription(COPY.BONUS.DESCRIPTION)
+    .setName(COPY.COMMAND_NAMES.BONUS)
+    .setDescription(TEXT.DESCRIPTION)
     .addUserOption(option =>
       option
-        .setName(COPY.BONUS.OPTION1_NAME)
-        .setDescription(COPY.BONUS.OPTION1_DESCRIPTION)
+        .setName(TEXT.OPTIONS.USER.NAME)
+        .setDescription(TEXT.OPTIONS.USER.DESCRIPTION)
         .setRequired(true),
     )
     .addNumberOption(option =>
       option
-        .setName(COPY.BONUS.OPTION2_NAME)
-        .setDescription(COPY.BONUS.OPTION2_DESCRIPTION)
+        .setName(TEXT.OPTIONS.AMOUNT.NAME)
+        .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'bonus' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    if (!(await checkFeatureEnabled('BONUS', interaction))) return;
-
-    const amount = Number(interaction.options.get('amount')?.value) || 0;
+    const amount =
+      Number(interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value) || 0;
 
     const replies = {
       invalidAdmin: 'This is an admin-only command.',
-      invalidNegative: `You should reward at least 1 ${CONFIG.CURRENCY.SINGLE}.`,
+      invalidNegative: `You should reward at least 1 ${COPY.CURRENCY.SINGLE}.`,
       success: `${recipient.displayName} has received ${formatNumberToCode(amount)} ${EMOJIS.CURRENCY}`,
     };
 
@@ -67,6 +78,6 @@ export const Bonus = {
     });
   },
   getName: (): string => {
-    return COPY.BONUS.NAME;
+    return COPY.COMMAND_NAMES.BONUS;
   },
 };

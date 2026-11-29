@@ -1,6 +1,5 @@
 import { Interaction } from 'discord.js';
 
-import { BotState } from '@/interfaces/bot';
 import { logger } from '@/lib/logger';
 
 import {
@@ -9,17 +8,17 @@ import {
   handleModalInteraction,
 } from '../helpers';
 
-const routeInteraction = async (state: BotState, interaction: Interaction) => {
+const routeInteraction = async (interaction: Interaction) => {
   if (interaction.isChatInputCommand()) {
-    return handleCommandInteraction(state, interaction);
+    return handleCommandInteraction(interaction);
   }
 
   if (interaction.isButton()) {
-    return handleButtonInteraction(state, interaction);
+    return handleButtonInteraction(interaction);
   }
 
   if (interaction.isModalSubmit()) {
-    return handleModalInteraction(state, interaction);
+    return handleModalInteraction(interaction);
   }
 };
 
@@ -27,15 +26,11 @@ const routeInteraction = async (state: BotState, interaction: Interaction) => {
  * Route an interaction to its handler. Errors are logged with the command or
  * component ID and the user, since most commands don't catch their own.
  *
- * @param state - The current bot state.
  * @param interaction - The incoming interaction.
  */
-export const onInteractionCreate = async (
-  state: BotState,
-  interaction: Interaction,
-) => {
+export const onInteractionCreate = async (interaction: Interaction) => {
   try {
-    await routeInteraction(state, interaction);
+    await routeInteraction(interaction);
   } catch (error) {
     logger.error(
       {

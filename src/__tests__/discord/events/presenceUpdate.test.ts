@@ -1,5 +1,11 @@
-jest.mock('@/discord/helpers', () => ({ log: jest.fn() }));
+jest.mock('@/discord/helpers', () => ({
+  ...jest.requireActual('@/discord/helpers/logFooters'),
+  log: jest.fn(),
+}));
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
+jest.mock('@/services/settings', () => ({
+  setFeature: jest.fn(() => Promise.resolve({})),
+}));
 
 import {
   Activity,
@@ -20,7 +26,15 @@ import { onPresenceUpdate } from '@/discord/events/presenceUpdate';
 import { log } from '@/discord/helpers';
 import { logger } from '@/lib/logger';
 
-import { fake, makeBotState } from '../../fixtures';
+import {
+  getStreamAlertCooldown,
+  resetAlerts,
+  setStreamAlertCooldown,
+} from '@/state/alerts';
+
+import { resetSettings, setFeatureEnabled } from '@/state/settings';
+
+import { fake } from '../../fixtures';
 
 const OWNER_ID = 'owner';
 const NOW = new Date('2026-11-27T12:00:00Z').getTime();
@@ -70,7 +84,7 @@ const setup = ({
   const send = jest.fn().mockResolvedValue(undefined);
 
   const channel = fake<TextChannel>({
-    id: CONFIG.ALERTS.LIVE.ID,
+    id: CONFIG.CHANNELS.MAIN.LIVE_ALERTS,
     isTextBased: (() => alertChannel === 'text') as TextChannel['isTextBased'],
     send,
   });
@@ -119,20 +133,19 @@ const setup = ({
 };
 
 describe('onPresenceUpdate', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    resetAlerts();
+    resetSettings();
+    await setFeatureEnabled('live_alert', true);
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
   });
 
   afterEach(() => jest.restoreAllMocks());
 
-  const run = async (
-    ctx: ReturnType<typeof setup>,
-    state = makeBotState({ cooldowns: { stream: new Date(0) } }),
-  ) => {
-    await onPresenceUpdate(state, ctx.oldPresence, ctx.newPresence);
+  const run = async (ctx: ReturnType<typeof setup>) => {
+    await onPresenceUpdate(ctx.oldPresence, ctx.newPresence);
     await flush();
-    return state;
   };
 
   describe('guards', () => {
@@ -149,9 +162,7 @@ describe('onPresenceUpdate', () => {
       const ctx = setup();
       const presence = fake<Presence>({ guild: ctx.newPresence.guild });
 
-      await expect(
-        onPresenceUpdate(makeBotState(), null, presence),
-      ).resolves.toBeUndefined();
+      await expect(onPresenceUpdate(null, presence)).resolves.toBeUndefined();
     });
   });
 
@@ -255,7 +266,7 @@ describe('onPresenceUpdate', () => {
     it('announces when the owner starts streaming and sets a 12h cooldown', async () => {
       const ctx = setup({ memberId: OWNER_ID, activities: [streaming()] });
 
-      const state = await run(ctx);
+      await run(ctx);
 
       expect(ctx.send).toHaveBeenCalledTimes(1);
       const { content, embeds } = ctx.send.mock.calls[0][0];
@@ -265,7 +276,7 @@ describe('onPresenceUpdate', () => {
         'Overwatch ranked\n\nhttps://twitch.tv/athena',
       );
       expect(embeds[0].data.image).toBeUndefined();
-      expect(state.cooldowns.stream.getTime()).toBe(NOW + TWELVE_HOURS);
+      expect(getStreamAlertCooldown()).toBe(NOW + TWELVE_HOURS);
     });
 
     it('includes the stream thumbnail when available', async () => {
@@ -307,13 +318,20 @@ describe('onPresenceUpdate', () => {
       expect(ctx.send).not.toHaveBeenCalled();
     });
 
+    it('does not announce when live_alert is off', async () => {
+      await setFeatureEnabled('live_alert', false);
+      const ctx = setup({ memberId: OWNER_ID, activities: [streaming()] });
+
+      await run(ctx);
+
+      expect(ctx.send).not.toHaveBeenCalled();
+    });
+
     it('does not announce during the cooldown', async () => {
       const ctx = setup({ memberId: OWNER_ID, activities: [streaming()] });
-      const state = makeBotState({
-        cooldowns: { stream: new Date(NOW + 1000) },
-      });
+      setStreamAlertCooldown(NOW + 1000);
 
-      await run(ctx, state);
+      await run(ctx);
 
       expect(ctx.send).not.toHaveBeenCalled();
     });
@@ -327,10 +345,10 @@ describe('onPresenceUpdate', () => {
           alertChannel,
         });
 
-        const state = await run(ctx);
+        await run(ctx);
 
         expect(ctx.send).not.toHaveBeenCalled();
-        expect(state.cooldowns.stream.getTime()).toBe(0);
+        expect(getStreamAlertCooldown()).toBe(0);
       },
     );
 

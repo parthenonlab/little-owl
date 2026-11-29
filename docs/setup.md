@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - [nvm](https://github.com/nvm-sh/nvm) and [yarn](https://classic.yarnpkg.com/)
-- Node.js from `.nvmrc` (run `nvm use`). The bot refuses to start on Node versions below 22.
+- Node.js from `.nvmrc` (run `nvm use`). `yarn install` refuses to run on Node versions below 26 (`engines` in `package.json`).
 - Access to the MongoDB cluster, the Discord application, and the Twitch application (ask Athena)
 
 ## Install
@@ -22,15 +22,11 @@ Create a `.env` file in the project root. Ask Athena for the values.
 
 ### MongoDB
 
-| Variable            | Description                                       |
-| ------------------- | ------------------------------------------------- |
-| `MONGODB_URL`       | Cluster connection URL, without the database name |
-| `MONGODB_DB`        | Production database name                          |
-| `MONGODB_DB_TEST`   | Staging database name, used when `STAGING=true`   |
-| `MONGODB_ACTS`      | Collection name for activities                    |
-| `MONGODB_INVENTORY` | Collection name for inventories                   |
-| `MONGODB_SHOP`      | Collection name for the shop                      |
-| `MONGODB_TOKENS`    | Collection name for Twitch OAuth tokens           |
+| Variable          | Description                                       |
+| ----------------- | ------------------------------------------------- |
+| `MONGODB_URL`     | Cluster connection URL, without the database name |
+| `MONGODB_DB`      | Production database name                          |
+| `MONGODB_DB_TEST` | Staging database name, used when `STAGING=true`   |
 
 ### Discord
 
@@ -55,9 +51,11 @@ Discord channel and role IDs are not environment variables. They are hardcoded i
 
 ### Feature Flags
 
-Each feature is enabled only when its variable is set to `true`:
+Features are stored in the `settings` collection, not in `.env`. Each database (production and staging) has its own settings.
 
-`FEATURE_BONUS`, `FEATURE_CLAIM`, `FEATURE_COINFLIP`, `FEATURE_EXPLORE`, `FEATURE_FIXVX`, `FEATURE_GAMBLE`, `FEATURE_GIVE`, `FEATURE_HELP`, `FEATURE_INVENTORY`, `FEATURE_LEADERBOARD`, `FEATURE_LINK`, `FEATURE_PCBOX`, `FEATURE_POINTS`, `FEATURE_POKEDEX`, `FEATURE_PROFILE`, `FEATURE_SHOP`, `FEATURE_SLEEP`, `FEATURE_STAR`
+The first time the bot starts against a database without settings, it creates them: each feature is on if its `FEATURE_{NAME}=true` variable is set (e.g. `FEATURE_GAMBLE`, `FEATURE_8BALL`), and `live_alert` starts on. After that, the `FEATURE_*` variables are ignored. A feature missing from the stored settings is off.
+
+To view or change features, use `/settings view` and `/settings toggle` in the admin server. Changes apply immediately, without a restart. The command is registered with the other admin server commands, so run `yarn dev:register` after pulling it for the first time.
 
 ## First Run
 

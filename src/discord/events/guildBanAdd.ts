@@ -4,8 +4,13 @@ import { deleteActivity } from '@/services/activity';
 import { deleteStats } from '@/services/stats';
 import { deleteDiscordUser } from '@/services/user';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
+/**
+ * Log a ban to the moderation channel, then delete the user's bot records and log what was removed.
+ *
+ * @param guildBan - The ban, with the banned user and reason.
+ */
 export const onGuildBanAdd = async (guildBan: GuildBan) => {
   const { user, reason } = guildBan;
   const reasonStr = reason ? `\nReason: ${reason}` : '';
@@ -16,7 +21,7 @@ export const onGuildBanAdd = async (guildBan: GuildBan) => {
     platform: 'discord',
     description: `${user.username} has been banned from the server.${reasonStr}`,
     thumbnail,
-    footer: `Discord User ID: ${user.id}`,
+    footer: discordUserFooter(user.id),
   });
 
   const removed = [
@@ -31,6 +36,6 @@ export const onGuildBanAdd = async (guildBan: GuildBan) => {
     type: 'accounts',
     description: `Records for ${user.username} have been removed from: ${removed.join(', ')}.`,
     thumbnail,
-    footer: `Discord User ID: ${user.id} | Display Name: ${user.displayName}`,
+    footer: `${discordUserFooter(user.id)} | Display Name: ${user.displayName}`,
   });
 };

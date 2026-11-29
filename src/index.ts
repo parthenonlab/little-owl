@@ -1,15 +1,7 @@
-import { version } from 'process';
-
-if (parseInt(version.slice(1).split('.')[0], 10) < 22) {
-  console.error('🦉 Error: Node Version 22 or Higher Is Required');
-  process.exit(1);
-}
-
 require('dotenv').config();
 
 import { ClientEvents } from 'discord.js';
 
-import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
 import * as de from '@/discord/events';
 
 import {
@@ -18,28 +10,15 @@ import {
   registerDiscordCommands,
 } from '@/discord/helpers';
 
-import { BotState } from '@/interfaces/bot';
-import { PokemonExplorePayload } from '@/interfaces/pokemon';
 import { discord, eventsub } from '@/lib/clients';
 import { connectDatabase, sleepTime } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
 import { scheduleTasks } from '@/scheduler';
-import { findOrCreateShop } from '@/services/shop';
+import { loadSettings } from '@/state/settings';
+import { loadShopStock } from '@/state/shop';
+import { getTwitchIds } from '@/state/twitch';
 import * as te from '@/twitch/events';
 import { initTwitchAuth } from '@/twitch/helpers';
-
-const state: BotState = {
-  activityIndex: 1,
-  cooldowns: {
-    stream: new Date(),
-  },
-  exploreList: new Map<string, PokemonExplorePayload>(),
-  reminderIndex: 0,
-  shop: DEFAULT_SHOP_STATE,
-  timers: [],
-  twitch: { botId: '', broadcasterId: '' },
-  twitchChatQueue: 0,
-};
 
 /** Add a Discord.js listener whose errors are logged with the event name. */
 const onDiscord = <K extends keyof ClientEvents>(
@@ -64,16 +43,12 @@ const addEventListeners = async () => {
   onDiscord('guildMemberAdd', de.onGuildMemberAdd);
   onDiscord('guildMemberRemove', de.onGuildMemberRemove);
   onDiscord('guildMemberUpdate', de.onGuildMemberUpdate);
-  onDiscord('interactionCreate', interaction =>
-    de.onInteractionCreate(state, interaction),
-  );
+  onDiscord('interactionCreate', de.onInteractionCreate);
   onDiscord('messageCreate', de.onMessageCreate);
   onDiscord('messageDelete', de.onMessageDelete);
   onDiscord('messageDeleteBulk', de.onMessageDeleteBulk);
   onDiscord('messageUpdate', de.onMessageUpdate);
-  onDiscord('presenceUpdate', (oldPresence, newPresence) =>
-    de.onPresenceUpdate(state, oldPresence, newPresence),
-  );
+  onDiscord('presenceUpdate', de.onPresenceUpdate);
 
   logger.info('Discord.js event listeners added');
 };
@@ -92,12 +67,12 @@ const addTwitchListeners = () => {
     ),
   );
 
-  const { botId, broadcasterId } = state.twitch;
+  const { botId, broadcasterId } = getTwitchIds();
 
   eventsub.onChannelChatMessage(
     broadcasterId,
     botId,
-    safeEventSub('channel.chat.message', event => te.onChat(state, event)),
+    safeEventSub('channel.chat.message', te.onChat),
   );
   eventsub.onChannelChatNotification(
     broadcasterId,
@@ -118,23 +93,23 @@ const addTwitchListeners = () => {
 const addSleepListeners = async () => {
   process.on('SIGINT', async () => {
     logger.info('Received SIGINT');
-    await sleepTime(state);
+    await sleepTime();
   });
   process.on('SIGTERM', async () => {
     logger.info('Received SIGTERM');
-    await sleepTime(state);
+    await sleepTime();
   });
 
   logger.info('Sleep listeners added');
 };
 
 const addCrashListeners = () => {
-  // Log and keep running; a stray rejection shouldn't take the bot down.
+  // Log and keep running; a stray rejection shouldn't take the bot down
   process.on('unhandledRejection', reason => {
     logger.error({ err: reason }, 'Unhandled rejection');
   });
 
-  // Process state is unknown after an uncaught exception, so log and exit.
+  // Process state is unknown after an uncaught exception, so log and exit
   process.on('uncaughtException', async error => {
     logger.fatal({ err: error }, 'Uncaught exception');
     await flushDiscordErrors();
@@ -149,7 +124,7 @@ const addCrashListeners = () => {
  */
 const initTwitch = async (): Promise<boolean> => {
   try {
-    state.twitch = await initTwitchAuth();
+    await initTwitchAuth();
     logger.info('Twitch auth initialized');
     return true;
   } catch (error) {
@@ -162,16 +137,16 @@ const init = async () => {
   forwardErrorsToDiscord();
   addCrashListeners();
   await connectDatabase();
+  await loadSettings();
 
   const isTwitchReady = await initTwitch();
 
-  const shopState = await findOrCreateShop();
-  if (shopState) state.shop = shopState;
+  await loadShopStock();
 
   await addEventListeners();
   if (isTwitchReady) addTwitchListeners();
   await addSleepListeners();
-  scheduleTasks(state);
+  scheduleTasks();
 };
 
 if (process.env.REGISTER) registerDiscordCommands();

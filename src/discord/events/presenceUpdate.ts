@@ -9,11 +9,12 @@ import {
   Role,
 } from 'discord.js';
 
-import { CONFIG } from '@/constants';
-import { BotState } from '@/interfaces/bot';
+import { COLORS, CONFIG } from '@/constants';
 import { logger } from '@/lib/logger';
+import { getStreamAlertCooldown, setStreamAlertCooldown } from '@/state/alerts';
+import { isFeatureEnabled } from '@/state/settings';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
 const STREAM_ALERT_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 
@@ -25,10 +26,9 @@ const getStreamActivity = (presence: Presence | null) =>
     activity => activity.type === ActivityType.Streaming,
   );
 
+/** Finds nothing when `CONFIG.ROLES.LIVE.ID` is empty, which turns the live role off. */
 const findLiveRole = (guild: Guild) =>
-  guild.roles.cache.find(
-    role => CONFIG.ROLES.LIVE.ENABLED && role.id === CONFIG.ROLES.LIVE.ID,
-  );
+  guild.roles.cache.find(role => role.id === CONFIG.ROLES.LIVE.ID);
 
 /**
  * Add the live role to a member who doesn't have it yet, and log it.
@@ -46,7 +46,7 @@ const addLiveRole = (member: GuildMember, liveRole?: Role) => {
       log({
         type: 'members',
         description: `${member.user.username} aka ${member.displayName} has started streaming.`,
-        footer: `Discord User ID: ${member.id}`,
+        footer: discordUserFooter(member.id),
       }),
     )
     .catch(logError);
@@ -68,21 +68,19 @@ const removeLiveRole = (member: GuildMember, liveRole?: Role) => {
 /**
  * Announce the stream in the alert channel with `@everyone`, then start the cooldown.
  *
- * @param state - The bot state holding the alert cooldown.
  * @param guild - The server the alert is posted in.
  * @param member - The streaming member (the server owner).
  * @param streamActivity - The member's streaming activity.
  */
 const sendStreamAlert = (
-  state: BotState,
   guild: Guild,
   member: GuildMember,
   streamActivity: Activity,
 ) => {
-  if (!CONFIG.ALERTS.LIVE.ENABLED) return;
-  if (Date.now() < state.cooldowns.stream.getTime()) return;
+  if (!isFeatureEnabled('live_alert')) return;
+  if (Date.now() < getStreamAlertCooldown()) return;
 
-  const channel = guild.channels.cache.get(CONFIG.ALERTS.LIVE.ID);
+  const channel = guild.channels.cache.get(CONFIG.CHANNELS.MAIN.LIVE_ALERTS);
   if (!channel?.isTextBased()) return;
 
   let liveMessage = '';
@@ -91,7 +89,7 @@ const sendStreamAlert = (
   if (streamActivity.url) liveMessage += `\n\n${streamActivity.url}`;
 
   const embed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+    .setColor(COLORS.BLUE as ColorResolvable)
     .setAuthor({
       name: member.displayName,
       iconURL: member.displayAvatarURL(),
@@ -113,12 +111,17 @@ const sendStreamAlert = (
     })
     .catch(logError)
     .finally(() => {
-      state.cooldowns.stream = new Date(Date.now() + STREAM_ALERT_COOLDOWN_MS);
+      setStreamAlertCooldown(Date.now() + STREAM_ALERT_COOLDOWN_MS);
     });
 };
 
+/**
+ * Keep the live role in sync with streaming status, and announce the server owner going live.
+ *
+ * @param oldPresence - The previous presence, or `null` if it was not cached.
+ * @param newPresence - The updated presence.
+ */
 export const onPresenceUpdate = async (
-  state: BotState,
   oldPresence: Presence | null,
   newPresence: Presence,
 ) => {
@@ -141,5 +144,5 @@ export const onPresenceUpdate = async (
   if (getStreamActivity(oldPresence)) return;
   if (member.id !== guild.ownerId) return;
 
-  sendStreamAlert(state, guild, member, streamActivity);
+  sendStreamAlert(guild, member, streamActivity);
 };

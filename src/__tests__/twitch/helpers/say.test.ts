@@ -5,18 +5,23 @@ jest.mock('@/lib/clients', () => ({
 
 import { helix } from '@/lib/clients';
 import { logger } from '@/lib/logger';
+import { resetTwitchState, setTwitchIds } from '@/state/twitch';
 import { say } from '@/twitch/helpers/say';
 
 const send = helix.chat.sendChatMessageAsApp as jest.Mock;
 const IDS = { botId: '143', broadcasterId: '999' };
 
 describe('say', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetTwitchState();
+    setTwitchIds(IDS);
+  });
 
   it('sends the message as the bot to the broadcaster', async () => {
     send.mockResolvedValue({ isSent: true });
 
-    await say(IDS, 'hello');
+    await say('hello');
 
     expect(send).toHaveBeenCalledWith('143', '999', 'hello');
     expect(logger.error).not.toHaveBeenCalled();
@@ -28,7 +33,7 @@ describe('say', () => {
       dropReasonMessage: 'msg_duplicate',
     });
 
-    await say(IDS, 'hello');
+    await say('hello');
 
     expect((logger.error as jest.Mock).mock.calls[0][0].dropReason).toBe(
       'msg_duplicate',
@@ -38,7 +43,7 @@ describe('say', () => {
   it('logs instead of throwing when the request fails', async () => {
     send.mockRejectedValue(new Error('boom'));
 
-    await expect(say(IDS, 'hello')).resolves.toBeUndefined();
+    await expect(say('hello')).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalled();
   });
 });

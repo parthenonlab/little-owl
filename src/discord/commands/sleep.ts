@@ -1,30 +1,28 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 
-import { COPY } from '@/constants';
-import { BotState } from '@/interfaces/bot';
 import { sleepTime } from '@/lib/config';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'sleep',
+  DESCRIPTION: 'Sleep time for Little Owl',
+};
 
 export const Sleep = {
   data: new SlashCommandBuilder()
-    .setName(COPY.SLEEP.NAME)
-    .setDescription(COPY.SLEEP.DESCRIPTION),
-  execute: async (
-    state: BotState,
-    interaction: ChatInputCommandInteraction,
-  ) => {
-    if (!(await checkFeatureEnabled('SLEEP', interaction))) return;
-
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  execute: async (interaction: ChatInputCommandInteraction) => {
     reply({
       content: '🦉 Little Owl: Good night!',
 
       interaction: interaction,
     });
 
-    sleepTime(state);
+    sleepTime();
   },
   getName: (): string => {
-    return COPY.SLEEP.NAME;
+    return TEXT.NAME;
   },
 };

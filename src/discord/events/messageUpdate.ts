@@ -2,9 +2,9 @@ import { Message, PartialMessage } from 'discord.js';
 
 import { truncateAtWord } from '@/lib/utils';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
-// Keeps both versions within the 4096-character embed description limit
+/** Keeps both versions within the 4096-character embed description limit. */
 const MAX_CONTENT_LENGTH = 1800;
 
 const formatContent = (content: string | null) =>
@@ -44,6 +44,6 @@ export const onMessageUpdate = async (
       `\n[Jump to message](${newMessage.url})`,
     ].join('\n'),
     thumbnail: newMessage.author.displayAvatarURL() || undefined,
-    footer: `Discord User ID: ${newMessage.author.id}\nPosted on ${newMessage.createdAt}`,
+    footer: `${discordUserFooter(newMessage.author.id)}\nPosted on ${newMessage.createdAt}`,
   });
 };

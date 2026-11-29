@@ -1,10 +1,10 @@
 import { ColorResolvable, EmbedBuilder } from 'discord.js';
 
-import { CONFIG } from '@/constants';
-import { BotState } from '@/interfaces/bot';
+import { COLORS, CONFIG } from '@/constants';
+import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
-import { setShopStock } from '@/services/shop';
+import { getShopStock, updateShopStock } from '@/state/shop';
 
 const sendRestockMessage = async (message: string) => {
   const { SERVER_ID } = getENV();
@@ -14,43 +14,32 @@ const sendRestockMessage = async (message: string) => {
   const channel = server.channels.cache.get(CONFIG.CHANNELS.MAIN.OWL);
   if (channel && channel.isTextBased()) {
     const embed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+      .setColor(COLORS.BLUE as ColorResolvable)
       .setDescription(message);
     await channel.send({ embeds: [embed] });
   }
 };
 
-/**
- * Restocks pokeballs, greatballs, and ultraballs to their daily limits.
- *
- * @param state - The current bot state.
- */
-export const restockShopDaily = async (state: BotState) => {
+/** Restocks pokeballs, greatballs, and ultraballs to their default stock. */
+export const restockShopDaily = async () => {
+  const { pokeball, greatball, ultraball } = DEFAULT_SHOP_STATE;
+  const stock = getShopStock();
+
   if (
-    state.shop.pokeball === 250 &&
-    state.shop.greatball === 100 &&
-    state.shop.ultraball === 50
+    stock.pokeball === pokeball &&
+    stock.greatball === greatball &&
+    stock.ultraball === ultraball
   )
     return;
 
-  state.shop.pokeball = 250;
-  state.shop.greatball = 100;
-  state.shop.ultraball = 50;
-
-  await setShopStock(state.shop);
+  await updateShopStock({ pokeball, greatball, ultraball });
   await sendRestockMessage('The Poké Mart has been restocked.');
 };
 
-/**
- * Restocks masterballs to their weekly limit.
- *
- * @param state - The current bot state.
- */
-export const restockShopWeekly = async (state: BotState) => {
-  if (state.shop.masterball !== 0) return;
+/** Restocks masterballs to their default stock once they sell out. */
+export const restockShopWeekly = async () => {
+  if (getShopStock().masterball !== 0) return;
 
-  state.shop.masterball = 1;
-
-  await setShopStock(state.shop);
+  await updateShopStock({ masterball: DEFAULT_SHOP_STATE.masterball });
   await sendRestockMessage('A Master Ball is now available!');
 };

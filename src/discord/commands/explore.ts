@@ -10,9 +10,10 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { COLORS, COPY, EMOJIS } from '@/constants';
 
 import {
+  EXPLORE,
   FLEE_PROMPTS,
   POKEMON_IMAGE_URLS,
   POKEMON_LIST,
@@ -23,7 +24,6 @@ import {
 } from '@/constants/pokemon';
 
 import { URLS } from '@/constants/urls';
-import { BotState } from '@/interfaces/bot';
 
 import {
   PokeballObject,
@@ -38,12 +38,23 @@ import { findOrCreateInventory, setInventoryBalls } from '@/services/inventory';
 import { findOrCreateDiscordUser } from '@/services/user';
 
 import {
-  checkFeatureEnabled,
+  deleteEncounter,
+  getEncounter,
+  hasEncounter,
+  setEncounter,
+} from '@/state/encounters';
+
+import {
   getActiveSpawn,
   getExploreActions,
   getPCBoxCapacity,
   reply,
 } from '../helpers';
+
+const TEXT = {
+  NAME: 'explore',
+  DESCRIPTION: 'Explore the wild and find some Pokemon!',
+};
 
 const renderEmbedHeader = (
   title: string,
@@ -51,7 +62,7 @@ const renderEmbedHeader = (
   pokemonIcon: string,
 ) => {
   return new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Exploring...',
       iconURL: authorIcon,
@@ -62,17 +73,13 @@ const renderEmbedHeader = (
 
 export const Explore = {
   data: new SlashCommandBuilder()
-    .setName(COPY.EXPLORE.NAME)
-    .setDescription(COPY.EXPLORE.DESCRIPTION),
-  execute: async (
-    state: BotState,
-    interaction: ChatInputCommandInteraction,
-  ) => {
-    if (!(await checkFeatureEnabled('EXPLORE', interaction))) return;
-
-    if (state.exploreList.has(interaction.user.id)) {
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'explore' as const,
+  execute: async (interaction: ChatInputCommandInteraction) => {
+    if (hasEncounter(interaction.user.id)) {
       reply({
-        content: 'There is currently a Pokémon in front of you!',
+        content: COPY.ENCOUNTER_ACTIVE,
         ephemeral: true,
         interaction: interaction,
       });
@@ -124,7 +131,7 @@ export const Explore = {
       name: selectedPokemon.name,
       rarity,
       catchRate: selectedPokemon.catchRate,
-      attempts: 3,
+      attempts: EXPLORE.ATTEMPTS,
       types: selectedPokemon.types,
       gender,
       variant,
@@ -135,7 +142,7 @@ export const Explore = {
     };
 
     if (!boxFull) {
-      state.exploreList.set(interaction.user.id, payload);
+      setEncounter(interaction.user.id, payload);
     }
 
     try {
@@ -178,7 +185,7 @@ export const Explore = {
       logger.error(
         {
           err: error,
-          command: COPY.EXPLORE.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
@@ -186,20 +193,17 @@ export const Explore = {
     }
   },
   getName: (): string => {
-    return COPY.EXPLORE.NAME;
+    return TEXT.NAME;
   },
   onUseClick: async (
-    state: BotState,
     interaction: ButtonInteraction,
     pokeball: PokeballObject,
   ) => {
-    const payload = state.exploreList.get(interaction.user.id);
+    const payload = getEncounter(interaction.user.id);
 
+    // The encounter was cancelled, fled, or lost to a restart: clear its leftover buttons
     if (!payload) {
-      await interaction.reply({
-        content: COPY.ERROR.GENERIC,
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.update({ components: [] });
       return;
     }
 
@@ -259,7 +263,7 @@ export const Explore = {
       });
 
       if (!savedCatch) {
-        // refund the ball and keep the encounter so the user can try again
+        // Refund the ball and keep the encounter so the user can try again
         await setInventoryBalls(interaction.user.id, {
           [pokeball.type]: inventory.balls[pokeball.type],
         });
@@ -271,7 +275,7 @@ export const Explore = {
         return;
       }
 
-      state.exploreList.delete(interaction.user.id);
+      deleteEncounter(interaction.user.id);
 
       await interaction.deferUpdate();
       await interaction.editReply({ embeds: [embed], components: [] });
@@ -296,7 +300,7 @@ export const Explore = {
     );
 
     if (payload.attempts === 0) {
-      state.exploreList.delete(interaction.user.id);
+      deleteEncounter(interaction.user.id);
 
       embed
         .setTitle(titleLost)
@@ -320,18 +324,16 @@ export const Explore = {
     await interaction.deferUpdate();
     await interaction.editReply({ embeds: [embed], components: [row] });
   },
-  onRunClick: async (state: BotState, interaction: ButtonInteraction) => {
-    const payload = state.exploreList.get(interaction.user.id);
+  onRunClick: async (interaction: ButtonInteraction) => {
+    const payload = getEncounter(interaction.user.id);
 
+    // The encounter was cancelled, fled, or lost to a restart: clear its leftover buttons
     if (!payload) {
-      await interaction.reply({
-        content: COPY.ERROR.GENERIC,
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.update({ components: [] });
       return;
     }
 
-    state.exploreList.delete(interaction.user.id);
+    deleteEncounter(interaction.user.id);
 
     const title = `You encountered a wild ${payload.shiny ? 'Shiny ' : ''}${payload.name}!`;
 

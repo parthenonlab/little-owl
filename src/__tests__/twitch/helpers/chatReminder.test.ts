@@ -4,24 +4,34 @@ jest.mock('@/lib/clients', () => ({
 }));
 jest.mock('@/twitch/helpers/say', () => ({ say: jest.fn() }));
 
-import { CONFIG, COPY } from '@/constants';
+import { CONFIG } from '@/constants';
 import { helix } from '@/lib/clients';
 import { logger } from '@/lib/logger';
-import { chatReminder } from '@/twitch/helpers/chatReminder';
+
+import {
+  getChatCount,
+  getReminderIndex,
+  incChatCount,
+  resetTwitchState,
+  setReminderIndex,
+  setTwitchIds,
+} from '@/state/twitch';
+
+import { TWITCH_REMINDERS, chatReminder } from '@/twitch/helpers/chatReminder';
 import { say } from '@/twitch/helpers/say';
 
-import { makeBotState } from '../../fixtures';
-
 const getStream = helix.streams.getStreamByUserId as jest.Mock;
-const IDS = { botId: '143', broadcasterId: '999' };
-const REMINDERS = COPY.TWITCH_REMINDERS;
-const OVERWATCH = CONFIG.TWITCH_GAMES.OVERWATCH;
+const REMINDERS = TWITCH_REMINDERS;
+const OVERWATCH = CONFIG.TWITCH.GAMES.OVERWATCH;
 
 const firstIndex = (predicate: (game?: string) => boolean) =>
   REMINDERS.findIndex(r => predicate(r.game));
 
-const makeState = (reminderIndex: number, twitchChatQueue = 11) =>
-  makeBotState({ reminderIndex, twitch: IDS, twitchChatQueue });
+/** Seed the Twitch store with a reminder position and chat count. */
+const seed = (reminderIndex: number, chatCount = 11) => {
+  setReminderIndex(reminderIndex);
+  for (let i = 0; i < chatCount; i++) incChatCount();
+};
 
 describe('chatReminder', () => {
   const owIndex = firstIndex(game => game === OVERWATCH);
@@ -29,75 +39,81 @@ describe('chatReminder', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetTwitchState();
+    setTwitchIds({ botId: '143', broadcasterId: '999' });
     getStream.mockResolvedValue(null);
   });
 
-  it('does nothing when the chat queue is below 11', async () => {
-    const state = makeState(0, 10);
+  it('does nothing when the chat count is below 11', async () => {
+    seed(0, 10);
 
-    await chatReminder(state);
+    await chatReminder();
 
     expect(getStream).not.toHaveBeenCalled();
     expect(say).not.toHaveBeenCalled();
-    expect(state).toEqual(makeState(0, 10));
+    expect(getChatCount()).toBe(10);
+    expect(getReminderIndex()).toBe(0);
   });
 
   it('sends the current reminder and advances the rotation', async () => {
-    const state = makeState(0);
+    seed(0);
 
-    await chatReminder(state);
+    await chatReminder();
 
     expect(getStream).toHaveBeenCalledWith('999');
-    expect(say).toHaveBeenCalledWith(IDS, REMINDERS[0].message);
-    expect(state).toEqual(makeState(1, 0));
+    expect(say).toHaveBeenCalledWith(REMINDERS[0].message);
+    expect(getChatCount()).toBe(0);
+    expect(getReminderIndex()).toBe(1);
   });
 
   it('skips an Overwatch reminder when the stream is offline', async () => {
-    const state = makeState(owIndex);
+    seed(owIndex);
 
-    await chatReminder(state);
+    await chatReminder();
 
     const next = owIndex + 1;
-    expect(say).toHaveBeenCalledWith(IDS, REMINDERS[next].message);
-    expect(state).toEqual(makeState(next + 1, 0));
+    expect(say).toHaveBeenCalledWith(REMINDERS[next].message);
+    expect(getChatCount()).toBe(0);
+    expect(getReminderIndex()).toBe(next + 1);
   });
 
   it('skips an Overwatch reminder when live in another category', async () => {
     getStream.mockResolvedValue({ gameId: '509658' });
-    const state = makeState(owIndex);
+    seed(owIndex);
 
-    await chatReminder(state);
+    await chatReminder();
 
-    expect(say).not.toHaveBeenCalledWith(IDS, REMINDERS[owIndex].message);
+    expect(say).not.toHaveBeenCalledWith(REMINDERS[owIndex].message);
   });
 
   it('sends an Overwatch reminder when live in Overwatch', async () => {
     getStream.mockResolvedValue({ gameId: OVERWATCH });
-    const state = makeState(owIndex);
+    seed(owIndex);
 
-    await chatReminder(state);
+    await chatReminder();
 
-    expect(say).toHaveBeenCalledWith(IDS, REMINDERS[owIndex].message);
-    expect(state).toEqual(makeState(owIndex + 1, 0));
+    expect(say).toHaveBeenCalledWith(REMINDERS[owIndex].message);
+    expect(getChatCount()).toBe(0);
+    expect(getReminderIndex()).toBe(owIndex + 1);
   });
 
   it('wraps around the rotation when skipping past the end', async () => {
-    const state = makeState(lastOwIndex);
+    seed(lastOwIndex);
 
-    await chatReminder(state);
+    await chatReminder();
 
     const next = (lastOwIndex + 1) % REMINDERS.length;
-    expect(say).toHaveBeenCalledWith(IDS, REMINDERS[next].message);
-    expect(state.reminderIndex).toBe((next + 1) % REMINDERS.length);
+    expect(say).toHaveBeenCalledWith(REMINDERS[next].message);
+    expect(getReminderIndex()).toBe((next + 1) % REMINDERS.length);
   });
 
   it('logs and treats the stream as offline when the API call fails', async () => {
     getStream.mockRejectedValue(new Error('boom'));
-    const state = makeState(owIndex);
+    seed(owIndex);
 
-    await chatReminder(state);
+    await chatReminder();
 
     expect(logger.error).toHaveBeenCalled();
-    expect(say).toHaveBeenCalledWith(IDS, REMINDERS[owIndex + 1].message);
+    expect(say).toHaveBeenCalledWith(REMINDERS[owIndex + 1].message);
   });
 });

@@ -9,7 +9,7 @@ const DEDUPE_MS = 5 * 60 * 1000;
 const WINDOW_MS = 60 * 1000;
 const MAX_PER_WINDOW = 5;
 
-// Only these fields reach Discord; everything else (filters, payloads) stays on stdout.
+/** Only these fields reach Discord; everything else (filters, payloads) stays on stdout. */
 const CONTEXT_KEYS = [
   'event',
   'command',

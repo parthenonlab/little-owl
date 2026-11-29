@@ -1,14 +1,20 @@
 import { EventSubChannelChatSubGiftNotificationEvent } from '@twurple/eventsub-base';
 
+import { COPY } from '@/constants';
 import { log } from '@/discord/helpers';
 import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
+/**
+ * Log a gifted sub to the Twitch notifications channel and make sure the recipient's sub months are at least 1.
+ *
+ * @param event - The sub gift notification.
+ */
 export const onSubGift = async (
   event: EventSubChannelChatSubGiftNotificationEvent,
 ) => {
   const { recipientId, recipientName } = event;
   const gifter = event.chatterIsAnonymous
-    ? 'An anonymous gifter'
+    ? COPY.ANONYMOUS_GIFTER
     : event.chatterName;
 
   log({

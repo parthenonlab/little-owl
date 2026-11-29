@@ -6,31 +6,36 @@ import {
   User,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { COLORS, COPY, EMOJIS } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getActivity, updateActivity } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'star',
+  DESCRIPTION: 'Give a star as a form of endorsement',
+  OPTIONS: { USER: { NAME: 'user', DESCRIPTION: 'Enter recipient username' } },
+};
 
 export const Star = {
   data: new SlashCommandBuilder()
-    .setName(COPY.STAR.NAME)
-    .setDescription(COPY.STAR.DESCRIPTION)
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION)
     .addUserOption(option =>
       option
-        .setName(COPY.STAR.OPTION_NAME)
-        .setDescription(COPY.STAR.OPTION_DESCRIPTION)
+        .setName(TEXT.OPTIONS.USER.NAME)
+        .setDescription(TEXT.OPTIONS.USER.DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'star' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    if (!(await checkFeatureEnabled('STAR', interaction))) return;
-
     const replies = {
-      error: 'Something went wrong. Please try again later.',
+      error: COPY.ERROR.GENERIC,
       invalidMax: `You can only give one star per day. ${EMOJIS.STAR.INVALID}`,
       invalidSelf: `You can't give yourself a star. ${EMOJIS.STAR.INVALID}`,
     };
@@ -83,7 +88,7 @@ export const Star = {
     }
 
     const botEmbed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.YELLOW as ColorResolvable)
+      .setColor(COLORS.YELLOW as ColorResolvable)
       .setTitle(
         `${recipient.displayName} got a star from ${interaction.user.displayName}!`,
       )
@@ -95,12 +100,12 @@ export const Star = {
       await interaction.reply({ embeds: [botEmbed] });
     } catch (error) {
       logger.error(
-        { err: error, command: COPY.STAR.NAME, discordId: interaction.user.id },
+        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
         'Failed to reply to command',
       );
     }
   },
   getName: (): string => {
-    return COPY.STAR.NAME;
+    return TEXT.NAME;
   },
 };

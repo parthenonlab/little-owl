@@ -34,6 +34,6 @@ export const weightedRandom = (toRandomize: Record<string, number>): string => {
     }
   }
 
-  // Fallback: numeric precision can cause rounding to exactly sum.
+  // Fallback: numeric precision can cause rounding to exactly sum
   return Object.keys(toRandomize)[Object.keys(toRandomize).length - 1];
 };

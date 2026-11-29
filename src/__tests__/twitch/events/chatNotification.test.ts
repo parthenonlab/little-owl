@@ -19,7 +19,7 @@ import { onSubscription } from '@/twitch/events/subscription';
 
 import { fake } from '../../fixtures';
 
-// Literal types per case so each fake matches one member of the event union
+/** Literal types per case so each fake matches one member of the event union. */
 const event = (fields: Partial<EventSubChannelChatNotificationEvent>) =>
   fake<EventSubChannelChatNotificationEvent>(fields);
 

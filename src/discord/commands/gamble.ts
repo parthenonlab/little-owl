@@ -2,36 +2,52 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
-import { formatNumberToCode, getCurrency, weightedRandom } from '@/lib/utils';
+import { COPY, ECONOMY, EMOJIS } from '@/constants';
+
+import {
+  formatNumberToCode,
+  getCurrency,
+  getWager,
+  weightedRandom,
+} from '@/lib/utils';
+
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
+
+const TEXT = {
+  DESCRIPTION: `Play your ${COPY.CURRENCY.PLURAL} for a chance to double it`,
+  OPTIONS: {
+    AMOUNT: {
+      NAME: 'amount',
+      DESCRIPTION: 'Enter a specific amount, "all" or "half"',
+    },
+  },
+};
 
 export const Gamble = {
   data: new SlashCommandBuilder()
-    .setName(COPY.GAMBLE.NAME)
-    .setDescription(COPY.GAMBLE.DESCRIPTION)
+    .setName(COPY.COMMAND_NAMES.GAMBLE)
+    .setDescription(TEXT.DESCRIPTION)
     .addStringOption(option =>
       option
-        .setName(COPY.GAMBLE.OPTION_NAME)
-        .setDescription(COPY.GAMBLE.OPTION_DESCRIPTION)
+        .setName(TEXT.OPTIONS.AMOUNT.NAME)
+        .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'gamble' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('GAMBLE', interaction))) return;
-
     const replies = {
       invalidInput: 'Enter a specific amount, "all", or "half".',
-      invalidNegative: `You should gamble at least 1 ${CONFIG.CURRENCY.SINGLE}.`,
-      lostAll: `You lost all of your ${CONFIG.CURRENCY.PLURAL}. ${EMOJIS.GAMBLE.LOST}`,
-      noPoints: `You have no ${CONFIG.CURRENCY.SINGLE} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
-      notEnough: `You don't have enough ${CONFIG.CURRENCY.PLURAL} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
+      invalidNegative: `You should gamble at least 1 ${COPY.CURRENCY.SINGLE}.`,
+      lostAll: `You lost all of your ${COPY.CURRENCY.PLURAL}. ${EMOJIS.GAMBLE.LOST}`,
+      noPoints: `You have no ${COPY.CURRENCY.SINGLE} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
+      notEnough: `You don't have enough ${COPY.CURRENCY.PLURAL} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
     };
 
     if (user.cash < 1) {
@@ -43,7 +59,7 @@ export const Gamble = {
       return;
     }
 
-    const arg = interaction.options.get('amount')?.value;
+    const arg = interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value;
     const amount = typeof arg === 'string' ? parseInt(arg, 10) : 0;
 
     if (isNaN(amount) && arg !== 'all' && arg !== 'half') {
@@ -56,35 +72,31 @@ export const Gamble = {
     }
 
     const probability = {
-      win: CONFIG.GAMBLE.WIN_PERCENT / 100,
-      loss: 1 - CONFIG.GAMBLE.WIN_PERCENT / 100,
+      win: ECONOMY.GAMBLE.WIN_PERCENT / 100,
+      loss: 1 - ECONOMY.GAMBLE.WIN_PERCENT / 100,
     };
 
     const result = weightedRandom(probability);
     const won = result === 'win';
 
-    let wager: number;
+    const wager = getWager(arg, amount, user.cash);
 
-    if (arg === 'all') {
-      wager = user.cash;
-    } else if (arg === 'half') {
-      wager = Math.round(user.cash / 2);
-    } else if (amount < 1) {
+    if (wager < 1) {
       reply({
         content: replies.invalidNegative,
         ephemeral: true,
         interaction: interaction,
       });
       return;
-    } else if (amount > user.cash) {
+    }
+
+    if (wager > user.cash) {
       reply({
         content: replies.notEnough,
         ephemeral: true,
         interaction: interaction,
       });
       return;
-    } else {
-      wager = amount;
     }
 
     const newBalance = won ? user.cash + wager : user.cash - wager;
@@ -120,6 +132,6 @@ export const Gamble = {
     });
   },
   getName: (): string => {
-    return COPY.GAMBLE.NAME;
+    return COPY.COMMAND_NAMES.GAMBLE;
   },
 };

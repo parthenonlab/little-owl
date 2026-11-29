@@ -2,11 +2,16 @@ import { Message, PartialMessage } from 'discord.js';
 
 import { truncateAtWord } from '@/lib/utils';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
-// Keeps the content within the 4096-character embed description limit
+/** Keeps the content within the 4096-character embed description limit. */
 const MAX_CONTENT_LENGTH = 3500;
 
+/**
+ * Log a deleted message, with its content and attachments, to the messages channel.
+ *
+ * @param message - The deleted message.
+ */
 export const onMessageDelete = async (message: Message | PartialMessage) => {
   const { attachments, author, cleanContent } = message;
 
@@ -26,7 +31,7 @@ export const onMessageDelete = async (message: Message | PartialMessage) => {
   }
 
   const footer = [
-    author && `Discord User ID: ${author.id}`,
+    author && discordUserFooter(author.id),
     `Posted on ${message.createdAt}`,
   ]
     .filter(Boolean)

@@ -1,6 +1,6 @@
 import { ColorResolvable, EmbedBuilder, MessageFlags } from 'discord.js';
 
-import { CONFIG } from '@/constants';
+import { COLORS } from '@/constants';
 import { ReplyProps } from '@/interfaces/bot';
 import { logger } from '@/lib/logger';
 
@@ -9,7 +9,7 @@ import { logger } from '@/lib/logger';
  *
  * @param props.content - The text content to display in the embed description.
  * @param props.ephemeral - Whether the reply is only visible to the invoking user.
- * @param props.interaction - The Discord command interaction to reply to.
+ * @param props.interaction - The command, button, or modal interaction to reply to.
  */
 export const reply = async ({
   content,
@@ -18,7 +18,7 @@ export const reply = async ({
 }: ReplyProps) => {
   try {
     const embed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+      .setColor(COLORS.BLUE as ColorResolvable)
       .setDescription(content);
 
     await interaction.reply({
@@ -29,7 +29,8 @@ export const reply = async ({
     logger.error(
       {
         err: error,
-        command: interaction.commandName,
+        command: interaction.isCommand() ? interaction.commandName : undefined,
+        customId: interaction.isCommand() ? undefined : interaction.customId,
         discordId: interaction.user.id,
       },
       'Failed to send reply',

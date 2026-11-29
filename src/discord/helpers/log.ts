@@ -1,6 +1,6 @@
 import { ColorResolvable, EmbedBuilder } from 'discord.js';
 
-import { CONFIG } from '@/constants';
+import { COLORS, CONFIG } from '@/constants';
 import { ErrorLogProps, LogProps, LogType, Platform } from '@/interfaces/bot';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
@@ -14,29 +14,34 @@ interface Destination {
 const LOG_DESTINATIONS = {
   accounts: {
     channel: CONFIG.CHANNELS.LOGS.ACCOUNTS,
-    color: CONFIG.COLORS.BLUE,
+    color: COLORS.BLUE,
   },
   members: {
     channel: CONFIG.CHANNELS.LOGS.MEMBERS,
-    color: CONFIG.COLORS.BLUE,
+    color: COLORS.BLUE,
   },
   messages: {
     channel: CONFIG.CHANNELS.LOGS.MESSAGES,
-    color: CONFIG.COLORS.RED,
+    color: COLORS.RED,
   },
   moderation: {
     channel: CONFIG.CHANNELS.LOGS.MODERATION,
-    color: CONFIG.COLORS.YELLOW,
+    color: COLORS.YELLOW,
+  },
+  /** Shares the accounts channel; the color tells them apart. */
+  settings: {
+    channel: CONFIG.CHANNELS.LOGS.ACCOUNTS,
+    color: COLORS.PURPLE,
   },
   twitchNotifications: {
     channel: CONFIG.CHANNELS.LOGS.TWITCH_NOTIFICATIONS,
-    color: CONFIG.COLORS.PINK,
+    color: COLORS.PINK,
   },
 } satisfies Record<LogType, Destination>;
 
 const ERRORS: Destination = {
   channel: CONFIG.CHANNELS.LOGS.ERRORS,
-  color: CONFIG.COLORS.RED,
+  color: COLORS.RED,
 };
 
 const PLATFORM_LABELS: Record<Platform, string> = {

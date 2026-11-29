@@ -1,4 +1,7 @@
-jest.mock('@/discord/helpers', () => ({ log: jest.fn() }));
+jest.mock('@/discord/helpers', () => ({
+  ...jest.requireActual('@/discord/helpers/logFooters'),
+  log: jest.fn(),
+}));
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
 jest.mock('@/services/user', () => ({ setDiscordUser: jest.fn() }));
 

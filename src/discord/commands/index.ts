@@ -12,6 +12,7 @@ export * from './link';
 export * from './points';
 export * from './pokedex';
 export * from './profile';
+export * from './settings';
 export * from './shop';
 export * from './sleep';
 export * from './star';

@@ -1,24 +1,25 @@
-import { TwitchIds } from '@/interfaces/bot';
 import { helix, twitchAuth } from '@/lib/clients';
+import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
 import { getTwitchToken, saveTwitchToken } from '@/services/token';
+import { setTwitchIds } from '@/state/twitch';
 
 /**
  * Load the bot's stored Twitch token into the auth provider and persist every refresh.
+ * Stores the bot's and broadcaster's Twitch user IDs in the Twitch store. The broadcaster is the first entry in `CHANNELS`.
  * Must run after the database is connected.
  *
- * @returns The bot's and broadcaster's Twitch user IDs. The broadcaster is the first entry in `CHANNELS`.
- * @throws If either user can't be found or no token is stored for the bot.
+ * @throws If `CHANNELS` has no broadcaster, either user can't be found, or no token is stored for the bot.
  */
-export const initTwitchAuth = async (): Promise<TwitchIds> => {
-  const botName = process.env.USERNAME?.toLowerCase();
-  const broadcasterName = process.env.CHANNELS?.split(',')[0]
+export const initTwitchAuth = async (): Promise<void> => {
+  const { CHANNELS, USERNAME } = getENV();
+  const botName = USERNAME.toLowerCase();
+  const broadcasterName = CHANNELS.split(',')[0]
     .trim()
     .replace(/^#/, '')
     .toLowerCase();
 
-  if (!botName || !broadcasterName)
-    throw new Error('Missing USERNAME or CHANNELS');
+  if (!broadcasterName) throw new Error('CHANNELS has no broadcaster');
 
   const users = await helix.users.getUsersByNames([botName, broadcasterName]);
   const bot = users.find(user => user.name === botName);
@@ -47,5 +48,5 @@ export const initTwitchAuth = async (): Promise<TwitchIds> => {
   );
   twitchAuth.addUser(bot.id, token);
 
-  return { botId: bot.id, broadcasterId: broadcaster.id };
+  setTwitchIds({ botId: bot.id, broadcasterId: broadcaster.id });
 };

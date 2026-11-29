@@ -1,31 +1,66 @@
-import { COPY } from '@/constants';
-import { BotState } from '@/interfaces/bot';
+import { CONFIG, EMOTES } from '@/constants';
+import { TwitchReminder } from '@/interfaces/twitch';
+
+import {
+  getChatCount,
+  getReminderIndex,
+  getTwitchIds,
+  resetChatCount,
+  setReminderIndex,
+} from '@/state/twitch';
 
 import { getLiveGameId } from './getLiveGameId';
 import { say } from './say';
 
+/** Sent in rotation; exported for tests. */
+export const TWITCH_REMINDERS: TwitchReminder[] = [
+  { message: `Reminder: You're awesome! ${EMOTES.REMINDER.POSITIVITY}` },
+  {
+    message:
+      'Check out our community website: https://parthenon.app. Link with your Discord account to play and earn points!',
+  },
+  {
+    message:
+      'Enjoying the stream? Drop a follow to get notified next time Athena goes live!',
+  },
+  {
+    message:
+      'Earn points by chatting! Type !gamble to try your luck, or !give to share with friends.',
+  },
+  {
+    message: `Want to play Overwatch with Athena? Redeem "Join QP Only" in the channel points to hop in! ${EMOTES.REDEEM.QUICKPLAY}`,
+    game: CONFIG.TWITCH.GAMES.OVERWATCH,
+  },
+  {
+    message:
+      'Athena streams are rage-free and lurker-friendly! Thank you for your support.',
+  },
+  {
+    message: `Subscribers can redeem "Join QP + Ranked" to queue with Athena in Overwatch competitive! (Rules apply) ${EMOTES.REDEEM.COMPETITIVE}`,
+    game: CONFIG.TWITCH.GAMES.OVERWATCH,
+  },
+];
+
 /**
  * Send a rotating reminder message to the Twitch channel if enough chat activity has occurred.
- * Only sends when the chat queue reaches 11 messages, then resets the counter.
+ * Only sends when the chat count reaches 11 messages, then resets the counter.
  * Reminders tied to a game are skipped unless the stream is live in that category.
- *
- * @param state - The current bot state containing the chat queue count and reminder index.
  */
-export const chatReminder = async (state: BotState) => {
-  if (state.twitchChatQueue < 11) return;
+export const chatReminder = async () => {
+  if (getChatCount() < 11) return;
 
-  const liveGameId = await getLiveGameId(state.twitch.broadcasterId);
-  const reminders = COPY.TWITCH_REMINDERS;
+  const liveGameId = await getLiveGameId(getTwitchIds().broadcasterId);
+  const reminders = TWITCH_REMINDERS;
 
   for (let offset = 0; offset < reminders.length; offset++) {
-    const index = (state.reminderIndex + offset) % reminders.length;
+    const index = (getReminderIndex() + offset) % reminders.length;
     const reminder = reminders[index];
 
     if (reminder.game && reminder.game !== liveGameId) continue;
 
-    await say(state.twitch, reminder.message);
-    state.twitchChatQueue = 0;
-    state.reminderIndex = (index + 1) % reminders.length;
+    await say(reminder.message);
+    resetChatCount();
+    setReminderIndex((index + 1) % reminders.length);
     return;
   }
 };
