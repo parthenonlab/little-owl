@@ -15,8 +15,7 @@ import mongoose from 'mongoose';
 
 import { connectDatabase } from '@/lib/config/db';
 import { requireEnv } from '@/lib/config/env';
-import { toTokenFields } from '@/lib/utils/twitchToken';
-import { TokenModel } from '@/models/token';
+import { saveTwitchToken } from '@/services/token';
 
 /** Keep in sync with the Scopes table in docs/twitch.md. */
 const SCOPES = [
@@ -96,11 +95,10 @@ const main = async () => {
   }
 
   await connectDatabase();
-  await TokenModel.updateOne(
-    { user_id: info.userId },
-    { $set: toTokenFields(token) },
-    { upsert: true },
-  );
+
+  if (!(await saveTwitchToken(info.userId, token))) {
+    throw new Error('Failed to save the token to the database');
+  }
 
   const database = process.env.STAGING ? 'staging' : 'production';
   console.log(

@@ -1,5 +1,3 @@
-import { HydratedDocument } from 'mongoose';
-
 export interface TwitchToken {
   user_id: string;
   access_token: string;
@@ -8,5 +6,3 @@ export interface TwitchToken {
   expires_in: number | null;
   obtainment_timestamp: number;
 }
-
-export type TwitchTokenDocument = HydratedDocument<TwitchToken>;

@@ -17,7 +17,7 @@ export interface LogEntry {
   [key: string]: unknown;
 }
 
-export type ErrorSink = (entry: LogEntry) => void;
+type ErrorSink = (entry: LogEntry) => void;
 
 let errorSink: ErrorSink | null = null;
 

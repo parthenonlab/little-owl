@@ -33,21 +33,24 @@ export const getTwitchToken = async (
  *
  * @param userId - Twitch user ID the token belongs to.
  * @param token - The token in Twurple's format.
+ * @returns True if the token was saved, false on error.
  */
 export const saveTwitchToken = async (
   userId: string,
   token: AccessToken,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await TokenModel.updateOne(
       { user_id: userId },
       { $set: toTokenFields(token) },
       { upsert: true },
     );
+    return true;
   } catch (error) {
     logger.error(
       { err: error, twitchId: userId },
       'Failed to save Twitch token',
     );
+    return false;
   }
 };

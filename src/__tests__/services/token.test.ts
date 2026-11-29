@@ -56,7 +56,7 @@ describe('token service', () => {
 
   describe('saveTwitchToken', () => {
     it('upserts the token using snake_case fields', async () => {
-      await saveTwitchToken('123', TOKEN);
+      await expect(saveTwitchToken('123', TOKEN)).resolves.toBe(true);
 
       const { user_id, ...fields } = DOC;
       expect(updateOne).toHaveBeenCalledWith(
@@ -66,10 +66,10 @@ describe('token service', () => {
       );
     });
 
-    it('logs on error', async () => {
+    it('returns false and logs on error', async () => {
       updateOne.mockRejectedValue(new Error('boom'));
 
-      await saveTwitchToken('123', TOKEN);
+      await expect(saveTwitchToken('123', TOKEN)).resolves.toBe(false);
 
       expect(logger.error).toHaveBeenCalled();
     });
