@@ -10,6 +10,7 @@ import {
 } from '@/state/twitch';
 
 import { getLiveGameId } from './getLiveGameId';
+import { isSharedChatActive } from './isSharedChatActive';
 import { say } from './say';
 
 /** Sent in rotation; exported for tests. */
@@ -44,12 +45,17 @@ export const TWITCH_REMINDERS: TwitchReminder[] = [
 /**
  * Send a rotating reminder message to the Twitch channel if enough chat activity has occurred.
  * Only sends when the chat count reaches 11 messages, then resets the counter.
+ * Skipped entirely during a shared chat session, keeping the chat count for the next run.
  * Reminders tied to a game are skipped unless the stream is live in that category.
  */
 export const chatReminder = async () => {
   if (getChatCount() < 11) return;
 
-  const liveGameId = await getLiveGameId(getTwitchIds().broadcasterId);
+  const { broadcasterId } = getTwitchIds();
+
+  if (await isSharedChatActive(broadcasterId)) return;
+
+  const liveGameId = await getLiveGameId(broadcasterId);
   const reminders = TWITCH_REMINDERS;
 
   for (let offset = 0; offset < reminders.length; offset++) {
