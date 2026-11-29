@@ -5,7 +5,7 @@ jest.mock('@/models/inventory', () => ({
 
 import { logger } from '@/lib/logger';
 import { InventoryModel } from '@/models/inventory';
-import { incInventoryBalls } from '@/services/inventory';
+import { incInventoryBalls, incInventoryCapacity } from '@/services/inventory';
 
 const findOneAndUpdate = InventoryModel.findOneAndUpdate as jest.Mock;
 
@@ -50,6 +50,20 @@ describe('inventory service', () => {
 
       await expect(incInventoryBalls('42', 'pokeball', 1)).resolves.toBe(null);
       expect(logger.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('incInventoryCapacity', () => {
+    it('only upgrades from the expected capacity', async () => {
+      findOneAndUpdate.mockResolvedValue({});
+
+      await incInventoryCapacity('42', 29);
+
+      expect(findOneAndUpdate).toHaveBeenCalledWith(
+        { discord_id: '42', capacity: 29 },
+        { $inc: { capacity: 1 } },
+        { returnDocument: 'after' },
+      );
     });
   });
 });

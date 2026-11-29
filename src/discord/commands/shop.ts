@@ -21,7 +21,7 @@ import { logger } from '@/lib/logger';
 import { formatNumberToCode, formatNumberToString } from '@/lib/utils';
 
 import { findOrCreateInventory, incInventoryBalls } from '@/services/inventory';
-import { incDiscordUser } from '@/services/user';
+import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
 import { hasEncounter } from '@/state/encounters';
 
 import {
@@ -246,13 +246,30 @@ export const Shop = {
       return;
     }
 
-    const [updatedUser, updatedInventory] = await Promise.all([
-      incDiscordUser(interaction.user.id, 'cash', -totalPrice),
-      incInventoryBalls(interaction.user.id, pokeball.type, amount),
-    ]);
+    const updatedUser = await spendDiscordUserCash(
+      interaction.user.id,
+      totalPrice,
+    );
 
-    if (!updatedUser || !updatedInventory) {
+    if (!updatedUser) {
       releaseShopStock(pokeball.type, amount);
+
+      await interaction.reply({
+        content: `You don't have enough ${COPY.CURRENCY.PLURAL} to buy ${amount} ${pokeball.label}.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const updatedInventory = await incInventoryBalls(
+      interaction.user.id,
+      pokeball.type,
+      amount,
+    );
+
+    if (!updatedInventory) {
+      releaseShopStock(pokeball.type, amount);
+      await incDiscordUser(interaction.user.id, 'cash', totalPrice);
 
       await interaction.reply({
         content: COPY.ERROR.GENERIC,

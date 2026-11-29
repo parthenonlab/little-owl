@@ -8,7 +8,10 @@ jest.mock('@/services/inventory', () => ({
   findOrCreateInventory: jest.fn(),
   incInventoryCapacity: jest.fn(),
 }));
-jest.mock('@/services/user', () => ({ incDiscordUser: jest.fn() }));
+jest.mock('@/services/user', () => ({
+  incDiscordUser: jest.fn(),
+  spendDiscordUserCash: jest.fn(),
+}));
 
 import { ButtonInteraction, MessageFlags } from 'discord.js';
 
@@ -22,7 +25,7 @@ import {
   incInventoryCapacity,
 } from '@/services/inventory';
 
-import { incDiscordUser } from '@/services/user';
+import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
 
 import { fake } from '../../fixtures';
 
@@ -51,7 +54,19 @@ describe('Inventory.onUpgradeClick', () => {
       content: 'Your inventory is already at max capacity.',
       flags: MessageFlags.Ephemeral,
     });
-    expect(incDiscordUser).not.toHaveBeenCalled();
+    expect(spendDiscordUserCash).not.toHaveBeenCalled();
     expect(incInventoryCapacity).not.toHaveBeenCalled();
+  });
+
+  it('refunds when another upgrade changed the capacity first', async () => {
+    (findOrCreateInventory as jest.Mock).mockResolvedValue({ capacity: 29 });
+    (spendDiscordUserCash as jest.Mock).mockResolvedValue({ cash: 0 });
+    (incInventoryCapacity as jest.Mock).mockResolvedValue(null);
+    const interaction = makeInteraction();
+
+    await Inventory.onUpgradeClick(interaction, user);
+
+    expect(incInventoryCapacity).toHaveBeenCalledWith('42', 29);
+    expect(incDiscordUser).toHaveBeenCalledWith('42', 'cash', 1500);
   });
 });

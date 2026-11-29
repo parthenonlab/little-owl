@@ -69,17 +69,19 @@ export const incInventoryBalls = async (
 };
 
 /**
- * Increment a user's inventory capacity by 1.
+ * Increment a user's inventory capacity by 1, only if it's still the expected value.
  *
  * @param discordId - Discord user ID that owns the inventory.
- * @returns Updated inventory document or null on error.
+ * @param capacity - The capacity the upgrade was priced for; another upgrade may have changed it since.
+ * @returns Updated inventory document, or null if the capacity changed, the inventory is missing, or on error.
  */
 export const incInventoryCapacity = async (
   discordId: string,
+  capacity: number,
 ): Promise<InventoryDocument | null> => {
   try {
     const inventory = await InventoryModel.findOneAndUpdate(
-      { discord_id: discordId },
+      { discord_id: discordId, capacity },
       { $inc: { capacity: 1 } },
       { returnDocument: 'after' },
     );

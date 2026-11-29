@@ -52,6 +52,49 @@ const incUser = async (
 };
 
 /**
+ * Deduct cash from a user only if they have enough, in one atomic update.
+ *
+ * @param filter - MongoDB filter targeting a user by discord_id or twitch_id.
+ * @param amount - The amount to deduct.
+ * @returns Updated user document, or null if they don't have enough, aren't found, or on error.
+ */
+const spendUserCash = async (
+  filter: PlatformFilter,
+  amount: number,
+): Promise<UserDocument | null> => {
+  try {
+    return await UserModel.findOneAndUpdate(
+      { ...filter, cash: { $gte: amount } },
+      { $inc: { cash: -amount } },
+      { returnDocument: 'after' },
+    );
+  } catch (error) {
+    logger.error({ err: error, filter, amount }, 'Failed to spend user cash');
+    return null;
+  }
+};
+
+/**
+ * Deduct cash from a Discord user only if they have enough.
+ *
+ * @param id - Discord user ID.
+ * @param amount - The amount to deduct.
+ * @returns Updated user document, or null if they don't have enough, aren't found, or on error.
+ */
+export const spendDiscordUserCash = (id: string, amount: number) =>
+  spendUserCash({ discord_id: id }, amount);
+
+/**
+ * Deduct cash from a Twitch user only if they have enough.
+ *
+ * @param id - Twitch user ID.
+ * @param amount - The amount to deduct.
+ * @returns Updated user document, or null if they don't have enough, aren't found, or on error.
+ */
+export const spendTwitchUserCash = (id: string, amount: number) =>
+  spendUserCash({ twitch_id: id }, amount);
+
+/**
  * Set fields on a user document by platform filter.
  *
  * @param filter - MongoDB filter targeting a user by discord_id or twitch_id.
