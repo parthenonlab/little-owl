@@ -7,6 +7,13 @@ import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
 
+/**
+ * Handle `!give`: move silver from the chatter to the recipient.
+ *
+ * @param user - The chatter giving silver.
+ * @param recipient - The user receiving it.
+ * @param value - The amount to give.
+ */
 export const onGive = async (
   user: UserDocument,
   recipient: UserDocument,

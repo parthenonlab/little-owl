@@ -2,6 +2,11 @@ import { EventSubChannelTimeoutModerationEvent } from '@twurple/eventsub-base';
 
 import { log } from '@/discord/helpers';
 
+/**
+ * Log a Twitch timeout to the moderation channel.
+ *
+ * @param event - The timeout moderation event.
+ */
 export const onTimeout = (event: EventSubChannelTimeoutModerationEvent) => {
   const duration = Math.max(
     0,

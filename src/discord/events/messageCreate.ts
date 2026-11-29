@@ -48,6 +48,12 @@ const repostFixedTwitterLinks = async (message: Message): Promise<boolean> => {
   }
 };
 
+/**
+ * Handle a new message: relay admin channel posts to the main server, repost
+ * x.com links via fixvx, react when the bot is mentioned, and reward chatting with silver.
+ *
+ * @param message - The new message.
+ */
 export const onMessageCreate = async (message: Message) => {
   if (!message.guild?.available) return;
   if (!message.channel.isTextBased()) return;
@@ -91,7 +97,6 @@ export const onMessageCreate = async (message: Message) => {
   const contentLowerCase = message.content.toLowerCase();
   const hasLittleOwl = owlRegex.test(contentLowerCase);
 
-  // add a reaction if the message mentions the bot
   if (
     !isReposted &&
     ((discord.user && message.mentions.has(discord.user)) || hasLittleOwl)

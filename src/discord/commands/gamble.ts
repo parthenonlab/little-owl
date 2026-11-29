@@ -3,7 +3,14 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 import { UserDocument } from '@parthenonlab/models';
 
 import { COPY, ECONOMY, EMOJIS } from '@/constants';
-import { formatNumberToCode, getCurrency, weightedRandom } from '@/lib/utils';
+
+import {
+  formatNumberToCode,
+  getCurrency,
+  getWager,
+  weightedRandom,
+} from '@/lib/utils';
+
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
 import { incDiscordUser } from '@/services/user';
@@ -52,7 +59,7 @@ export const Gamble = {
       return;
     }
 
-    const arg = interaction.options.get('amount')?.value;
+    const arg = interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value;
     const amount = typeof arg === 'string' ? parseInt(arg, 10) : 0;
 
     if (isNaN(amount) && arg !== 'all' && arg !== 'half') {
@@ -72,28 +79,24 @@ export const Gamble = {
     const result = weightedRandom(probability);
     const won = result === 'win';
 
-    let wager: number;
+    const wager = getWager(arg, amount, user.cash);
 
-    if (arg === 'all') {
-      wager = user.cash;
-    } else if (arg === 'half') {
-      wager = Math.round(user.cash / 2);
-    } else if (amount < 1) {
+    if (wager < 1) {
       reply({
         content: replies.invalidNegative,
         ephemeral: true,
         interaction: interaction,
       });
       return;
-    } else if (amount > user.cash) {
+    }
+
+    if (wager > user.cash) {
       reply({
         content: replies.notEnough,
         ephemeral: true,
         interaction: interaction,
       });
       return;
-    } else {
-      wager = amount;
     }
 
     const newBalance = won ? user.cash + wager : user.cash - wager;

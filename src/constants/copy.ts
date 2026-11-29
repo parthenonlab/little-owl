@@ -1,6 +1,4 @@
-/**
- * UI text used by two or more files. Text used by only one file lives in that file.
- */
+/** UI text used by two or more files. Text used by only one file lives in that file. */
 export const COPY = {
   ANONYMOUS_GIFTER: 'An anonymous gifter',
   /** Commands available on both Discord (slash command) and Twitch (`!name`). */

@@ -115,6 +115,12 @@ const sendStreamAlert = (
     });
 };
 
+/**
+ * Keep the live role in sync with streaming status, and announce the server owner going live.
+ *
+ * @param oldPresence - The previous presence, or `null` if it was not cached.
+ * @param newPresence - The updated presence.
+ */
 export const onPresenceUpdate = async (
   oldPresence: Presence | null,
   newPresence: Presence,

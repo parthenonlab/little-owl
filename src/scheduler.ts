@@ -14,6 +14,7 @@ import { chatReminder } from '@/twitch/helpers';
 const safe = (task: string, fn: () => Promise<void>) =>
   withErrorLogging('Scheduled task failed', { task }, fn);
 
+/** Schedule every recurring cron task and track it so it can be stopped on shutdown. */
 export const scheduleTasks = () => {
   // Update bot activity and send Twitch chat reminder every HH:00 and HH:30
   addTask(

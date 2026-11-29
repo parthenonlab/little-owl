@@ -2,6 +2,7 @@ export * from './capitalize';
 export * from './formatNumberToCode';
 export * from './formatNumberToString';
 export * from './getCurrency';
+export * from './getWager';
 export * from './isNumber';
 export * from './parseHexToRGB';
 export * from './parseSubMonths';

@@ -38,7 +38,7 @@ export const registerDiscordCommands = (): void => {
   const commandsGlobal = [];
   const commandsStage = [];
 
-  // commands ready for production should be added here
+  // Main server commands
   commands.push(AccountLink.data.toJSON());
   commands.push(Bonus.data.toJSON());
   commands.push(Claim.data.toJSON());
@@ -55,11 +55,11 @@ export const registerDiscordCommands = (): void => {
   commands.push(Shop.data.toJSON());
   commands.push(Star.data.toJSON());
 
-  // admin server commands (admin-only or in development) should be added here
+  // Admin server commands (admin-only or in development)
   commandsStage.push(Settings.data.toJSON());
   commandsStage.push(Sleep.data.toJSON());
 
-  // global commands should be added here
+  // Global commands
   commandsGlobal.push(Help.data.toJSON());
 
   const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN);

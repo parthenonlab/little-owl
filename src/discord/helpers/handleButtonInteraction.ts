@@ -23,7 +23,6 @@ export const handleButtonInteraction = async (
 
   if (originalUserId !== interaction.user.id) return;
 
-  // command: explore
   if (command === dc.Explore.getName()) {
     // Turning explore off cancels every encounter, so remove the buttons instead of replying
     if (!isFeatureEnabled(dc.Explore.feature)) {
@@ -36,17 +35,17 @@ export const handleButtonInteraction = async (
     return dc.Explore.onUseClick(interaction, pokeball);
   }
 
-  // command: shop
-  else if (command === dc.Shop.getName()) {
+  if (command === dc.Shop.getName()) {
     if (!(await checkFeatureEnabled(dc.Shop.feature, interaction))) return;
     const pokeball = POKEBALLS.find(ball => ball.type === option);
     return dc.Shop.onBuyClick(interaction, pokeball!);
   }
 
-  // command: inventory
-  else if (command === dc.Inventory.getName()) {
+  if (command === dc.Inventory.getName()) {
     if (!(await checkFeatureEnabled(dc.Inventory.feature, interaction))) return;
     const user = await findOrCreateDiscordUser(interaction.user);
-    if (user) await dc.Inventory.onUpgradeClick(interaction, user);
+    if (!user) return;
+
+    return dc.Inventory.onUpgradeClick(interaction, user);
   }
 };

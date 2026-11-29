@@ -2,6 +2,11 @@ import { GuildMember, PartialGuildMember } from 'discord.js';
 
 import { discordUserFooter, log } from '../helpers';
 
+/**
+ * Log a member leaving or being kicked to the members channel.
+ *
+ * @param member - The member who left.
+ */
 export const onGuildMemberRemove = async (
   member: GuildMember | PartialGuildMember,
 ) => {

@@ -1,7 +1,7 @@
 import { UserDocument } from '@parthenonlab/models';
 
 import { COPY, ECONOMY, EMOTES } from '@/constants';
-import { getCurrency, isNumber, weightedRandom } from '@/lib/utils';
+import { getCurrency, getWager, isNumber, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
 import { incTwitchUser } from '@/services/user';
@@ -9,6 +9,12 @@ import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
 
+/**
+ * Handle `!gamble`: wager an amount, `all`, or `half` of the user's silver and announce the result.
+ *
+ * @param user - The chatter.
+ * @param args - The command arguments; the first is the wager.
+ */
 export const onGamble = async (user: UserDocument, args: string[]) => {
   if (!isFeatureEnabled('gamble')) return;
 
@@ -39,17 +45,11 @@ export const onGamble = async (user: UserDocument, args: string[]) => {
   const result = weightedRandom(probability);
   const won = result === 'win';
 
-  let wager: number;
+  const wager = getWager(value, amount, user.cash);
 
-  if (value === 'all') {
-    wager = user.cash;
-  } else if (value === 'half') {
-    wager = Math.round(user.cash / 2);
-  } else if (amount > user.cash) {
+  if (wager > user.cash) {
     await say(replies.notEnough);
     return;
-  } else {
-    wager = amount;
   }
 
   const newBalance = won ? user.cash + wager : user.cash - wager;

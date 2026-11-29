@@ -42,7 +42,8 @@ export const Give = {
     user: UserDocument,
     recipient: User,
   ) => {
-    const amount = Number(interaction.options.get('amount')?.value) || 0;
+    const amount =
+      Number(interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value) || 0;
 
     const replies = {
       invalidNegative: `You should give at least 1 ${COPY.CURRENCY.SINGLE}.`,

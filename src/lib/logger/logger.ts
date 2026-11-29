@@ -36,7 +36,7 @@ const errorStream: DestinationStream = {
     try {
       errorSink(JSON.parse(line));
     } catch {
-      // A failing sink must never break logging; the entry is still on stdout.
+      // A failing sink must never break logging; the entry is still on stdout
     }
   },
 };
@@ -47,7 +47,7 @@ const getLevel = () => {
   return 'info';
 };
 
-// Readable output in staging; JSON lines to stdout in production.
+// Readable output in staging; JSON lines to stdout in production
 const getStdout = (): DestinationStream => {
   if (!isStaging || isTest) return pino.destination({ dest: 1, sync: true });
 

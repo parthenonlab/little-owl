@@ -263,7 +263,7 @@ export const Explore = {
       });
 
       if (!savedCatch) {
-        // refund the ball and keep the encounter so the user can try again
+        // Refund the ball and keep the encounter so the user can try again
         await setInventoryBalls(interaction.user.id, {
           [pokeball.type]: inventory.balls[pokeball.type],
         });

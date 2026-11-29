@@ -3,6 +3,11 @@ import { EventSubChannelChatResubNotificationEvent } from '@twurple/eventsub-bas
 import { log } from '@/discord/helpers';
 import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
+/**
+ * Log a resub to the Twitch notifications channel and set the subscriber's sub months to the cumulative total.
+ *
+ * @param event - The resub notification.
+ */
 export const onResub = async (
   event: EventSubChannelChatResubNotificationEvent,
 ) => {

@@ -53,6 +53,12 @@ const IGNORE_LIST = [
   'streamlabs',
 ];
 
+/**
+ * Handle a Twitch chat message: log cheers, sync sub months from the badge, convert
+ * channel point rewards, run `!commands`, and otherwise count and reward the message.
+ *
+ * @param event - The chat message event.
+ */
 export const onChat = async (event: EventSubChannelChatMessageEvent) => {
   const { chatterDisplayName, chatterId, chatterName } = event;
   const message = event.messageText;
@@ -96,7 +102,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
     if (!command) return;
     if (!COMMANDS.includes(command)) return;
 
-    // commands that do not expect an argument
+    // Commands without arguments
 
     if (command === COPY.COMMAND_NAMES.POINTS) {
       if (!isFeatureEnabled('points')) return;
@@ -121,13 +127,13 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
       return say(URLS.COMMANDS);
     }
 
-    // commands that expect at least one (1) argument
+    // Commands with at least one argument
 
     if (command === COPY.COMMAND_NAMES.GAMBLE) {
       return onGamble(user, args);
     }
 
-    // commands that expect a recipient in the argument
+    // Commands with a @recipient
 
     const recipientName = args[0]?.startsWith('@') ? args[0].slice(1) : null;
 
@@ -139,7 +145,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
       );
     }
 
-    // commands that expect a recipient and value in the arguments
+    // Commands with a @recipient and an amount
 
     const amount = args[1];
 
@@ -163,7 +169,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
     }
   }
 
-  // if message is not a command
+  // Not a command: count it toward the next reminder and reward real messages
 
   incChatCount();
 

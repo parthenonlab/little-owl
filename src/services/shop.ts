@@ -3,6 +3,11 @@ import { ShopDocument, ShopState } from '@/interfaces/shop';
 import { logger } from '@/lib/logger';
 import { ShopModel } from '@/models/shop';
 
+/**
+ * Get the shop document, creating it with the default stock if missing.
+ *
+ * @returns The shop document, or null on error.
+ */
 export const findOrCreateShop = async (): Promise<ShopDocument | null> => {
   try {
     return await ShopModel.findOneAndUpdate(
@@ -16,6 +21,12 @@ export const findOrCreateShop = async (): Promise<ShopDocument | null> => {
   }
 };
 
+/**
+ * Set the given stock fields on the shop document.
+ *
+ * @param stock - The stock fields to set.
+ * @returns The updated shop document, or null on error.
+ */
 export const setShopStock = async (
   stock: Partial<ShopState>,
 ): Promise<ShopDocument | null> => {

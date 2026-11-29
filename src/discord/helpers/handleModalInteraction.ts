@@ -22,7 +22,6 @@ export const handleModalInteraction = async (
 
   if (originalUserId !== interaction.user.id) return;
 
-  // command: shop
   if (command === dc.Shop.getName()) {
     if (!(await checkFeatureEnabled(dc.Shop.feature, interaction))) return;
 

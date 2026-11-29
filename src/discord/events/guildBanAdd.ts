@@ -6,6 +6,11 @@ import { deleteDiscordUser } from '@/services/user';
 
 import { discordUserFooter, log } from '../helpers';
 
+/**
+ * Log a ban to the moderation channel, then delete the user's bot records and log what was removed.
+ *
+ * @param guildBan - The ban, with the banned user and reason.
+ */
 export const onGuildBanAdd = async (guildBan: GuildBan) => {
   const { user, reason } = guildBan;
   const reasonStr = reason ? `\nReason: ${reason}` : '';

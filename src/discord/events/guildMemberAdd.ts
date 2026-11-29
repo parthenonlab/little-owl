@@ -5,6 +5,11 @@ import { logger } from '@/lib/logger';
 
 import { discordUserFooter, log } from '../helpers';
 
+/**
+ * Give a new member the welcome role, then log the join. Nothing is logged when the role is off or can't be added.
+ *
+ * @param member - The member who joined.
+ */
 export const onGuildMemberAdd = async (member: GuildMember) => {
   // An empty role ID turns the welcome role off
   if (!CONFIG.ROLES.DEFAULT.ID) return;

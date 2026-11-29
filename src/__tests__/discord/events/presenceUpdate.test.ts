@@ -25,11 +25,13 @@ import { CONFIG } from '@/constants';
 import { onPresenceUpdate } from '@/discord/events/presenceUpdate';
 import { log } from '@/discord/helpers';
 import { logger } from '@/lib/logger';
+
 import {
   getStreamAlertCooldown,
   resetAlerts,
   setStreamAlertCooldown,
 } from '@/state/alerts';
+
 import { resetSettings, setFeatureEnabled } from '@/state/settings';
 
 import { fake } from '../../fixtures';

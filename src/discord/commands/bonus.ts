@@ -42,7 +42,8 @@ export const Bonus = {
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    const amount = Number(interaction.options.get('amount')?.value) || 0;
+    const amount =
+      Number(interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value) || 0;
 
     const replies = {
       invalidAdmin: 'This is an admin-only command.',

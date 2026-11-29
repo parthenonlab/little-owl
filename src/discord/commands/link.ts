@@ -43,7 +43,7 @@ export const AccountLink = {
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    const code = interaction.options.get('code')?.value;
+    const code = interaction.options.get(TEXT.OPTIONS.CODE.NAME)?.value;
 
     if (user.twitch_id) {
       reply({

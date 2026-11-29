@@ -2,6 +2,11 @@ import { EventSubChannelUntimeoutModerationEvent } from '@twurple/eventsub-base'
 
 import { log, twitchUserFooter } from '@/discord/helpers';
 
+/**
+ * Log a lifted Twitch timeout to the moderation channel.
+ *
+ * @param event - The untimeout moderation event.
+ */
 export const onUntimeout = (event: EventSubChannelUntimeoutModerationEvent) => {
   log({
     type: 'moderation',

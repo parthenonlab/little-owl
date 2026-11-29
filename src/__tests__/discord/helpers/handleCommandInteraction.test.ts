@@ -35,9 +35,10 @@ jest.mock('@/services/user', () => ({ findOrCreateDiscordUser: jest.fn() }));
 import { ChatInputCommandInteraction } from 'discord.js';
 
 import { CONFIG } from '@/constants';
-import { Points, Sleep } from '@/discord/commands';
+import { AccountLink, Points, Sleep } from '@/discord/commands';
 import { checkFeatureEnabled } from '@/discord/helpers/checkFeatureEnabled';
 import { handleCommandInteraction } from '@/discord/helpers/handleCommandInteraction';
+import { reply } from '@/discord/helpers/reply';
 import { findOrCreateDiscordUser } from '@/services/user';
 
 import { fake } from '../../fixtures';
@@ -74,6 +75,20 @@ describe('handleCommandInteraction', () => {
 
     expect(findOrCreateDiscordUser).not.toHaveBeenCalled();
     expect(Points.execute).not.toHaveBeenCalled();
+  });
+
+  it('runs /link anywhere without the bot channel reply', async () => {
+    isEnabled.mockResolvedValue(true);
+    const interaction = fake<ChatInputCommandInteraction>({
+      commandName: 'link',
+      channelId: 'elsewhere',
+      user: { id: '42', bot: false } as ChatInputCommandInteraction['user'],
+    });
+
+    await handleCommandInteraction(interaction);
+
+    expect(AccountLink.execute).toHaveBeenCalled();
+    expect(reply).not.toHaveBeenCalled();
   });
 
   it('runs commands without a feature without checking', async () => {

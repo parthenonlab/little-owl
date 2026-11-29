@@ -16,21 +16,17 @@ export const sleepTime = async () => {
   stopTasks();
   logger.info('Scheduled tasks stopped');
 
-  // close Puppeteer browser
   await closeBrowser();
   logger.info('Puppeteer browser closed');
 
-  // disconnect Discord.js client
   discord.destroy();
   logger.info('Discord.js disconnected');
 
-  // stop EventSub listener (closes its WebSockets)
   eventsub.stop();
   logger.info('EventSub stopped');
 
-  // disconnect MongoDB client
   if (mongoose.connection.readyState === 1) {
-    // intentional, so don't report it as a lost connection
+    // Intentional, so don't report it as a lost connection
     mongoose.connection.removeAllListeners('disconnected');
     await mongoose.disconnect();
     logger.info('Database disconnected');

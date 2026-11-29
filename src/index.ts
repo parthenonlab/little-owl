@@ -104,12 +104,12 @@ const addSleepListeners = async () => {
 };
 
 const addCrashListeners = () => {
-  // Log and keep running; a stray rejection shouldn't take the bot down.
+  // Log and keep running; a stray rejection shouldn't take the bot down
   process.on('unhandledRejection', reason => {
     logger.error({ err: reason }, 'Unhandled rejection');
   });
 
-  // Process state is unknown after an uncaught exception, so log and exit.
+  // Process state is unknown after an uncaught exception, so log and exit
   process.on('uncaughtException', async error => {
     logger.fatal({ err: error }, 'Uncaught exception');
     await flushDiscordErrors();
