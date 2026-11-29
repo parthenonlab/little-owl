@@ -13,6 +13,7 @@ import {
 import { CONFIG, COPY, EMOJIS } from '@/constants';
 
 import {
+  EXPLORE,
   FLEE_PROMPTS,
   POKEMON_IMAGE_URLS,
   POKEMON_LIST,
@@ -125,7 +126,7 @@ export const Explore = {
       name: selectedPokemon.name,
       rarity,
       catchRate: selectedPokemon.catchRate,
-      attempts: 3,
+      attempts: EXPLORE.ATTEMPTS,
       types: selectedPokemon.types,
       gender,
       variant,

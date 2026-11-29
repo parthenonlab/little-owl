@@ -17,7 +17,7 @@ jest.mock('@/services/settings', () => ({
 
 import { EventSubChannelChatMessageEvent } from '@twurple/eventsub-base';
 
-import { CONFIG } from '@/constants';
+import { ECONOMY } from '@/constants';
 import { log } from '@/discord/helpers';
 
 import {
@@ -99,7 +99,7 @@ describe('onChat', () => {
   });
 
   it('converts a known channel point redemption to cash', async () => {
-    await onChat(makeEvent({ rewardId: CONFIG.TWITCH_REWARDS.REDEEM500 }));
+    await onChat(makeEvent({ rewardId: ECONOMY.CHANNEL_POINTS[1].rewardId }));
 
     expect(incTwitchUser).toHaveBeenCalledWith('123', 'cash', 500);
     expect(getChatCount()).toBe(0);

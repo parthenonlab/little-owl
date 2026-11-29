@@ -6,32 +6,21 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getActivity, updateActivity } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
 
 import { reply } from '../helpers';
 
-const CLAIM_AMOUNTS = {
-  BASE: 250,
-  DISCORD_SUB: 299,
-  NITRO_BOOSTER: 499,
-  TWITCH_TIER1: 599,
-  TWITCH_TIER2: 999,
-  TWITCH_TIER3: 2499,
-};
-
-const COOLDOWN_MS = 24 * 60 * 60 * 1000;
-
 const getTwitchTierBonus = (member: GuildMember): number => {
   const roles = CONFIG.ROLES.SUBSCRIBER;
   if (member.roles.cache.has(roles.TWITCH_TIER3))
-    return CLAIM_AMOUNTS.TWITCH_TIER3;
+    return ECONOMY.CLAIM.BONUS.TWITCH_TIER3;
   if (member.roles.cache.has(roles.TWITCH_TIER2))
-    return CLAIM_AMOUNTS.TWITCH_TIER2;
+    return ECONOMY.CLAIM.BONUS.TWITCH_TIER2;
   if (member.roles.cache.has(roles.TWITCH_TIER1))
-    return CLAIM_AMOUNTS.TWITCH_TIER1;
+    return ECONOMY.CLAIM.BONUS.TWITCH_TIER1;
   return 0;
 };
 
@@ -48,8 +37,13 @@ export const Claim = {
     const now = new Date();
     const lastUsed = claimActivity?.last_used;
 
-    if (lastUsed && now.getTime() - lastUsed.getTime() < COOLDOWN_MS) {
-      const nextClaim = new Date(lastUsed.getTime() + COOLDOWN_MS);
+    if (
+      lastUsed &&
+      now.getTime() - lastUsed.getTime() < ECONOMY.CLAIM.COOLDOWN_MS
+    ) {
+      const nextClaim = new Date(
+        lastUsed.getTime() + ECONOMY.CLAIM.COOLDOWN_MS,
+      );
       reply({
         content: `You already claimed today. Next claim available <t:${Math.floor(nextClaim.getTime() / 1000)}:R>.`,
         ephemeral: true,
@@ -62,11 +56,13 @@ export const Claim = {
     const discordSubBonus = member.roles.cache.has(
       CONFIG.ROLES.SUBSCRIBER.DISCORD,
     )
-      ? CLAIM_AMOUNTS.DISCORD_SUB
+      ? ECONOMY.CLAIM.BONUS.DISCORD_SUB
       : 0;
-    const nitroBonus = member.premiumSince ? CLAIM_AMOUNTS.NITRO_BOOSTER : 0;
+    const nitroBonus = member.premiumSince
+      ? ECONOMY.CLAIM.BONUS.NITRO_BOOSTER
+      : 0;
     const total =
-      CLAIM_AMOUNTS.BASE + twitchBonus + discordSubBonus + nitroBonus;
+      ECONOMY.CLAIM.BASE + twitchBonus + discordSubBonus + nitroBonus;
 
     const updated = await updateActivity(interaction.user.id, {
       $set: { 'claim.last_used': now },
@@ -84,7 +80,7 @@ export const Claim = {
     await incDiscordUser(interaction.user.id, 'cash', total);
 
     const lines: string[] = [
-      `Base Reward: \`${CLAIM_AMOUNTS.BASE}\` ${EMOJIS.CURRENCY}`,
+      `Base Reward: \`${ECONOMY.CLAIM.BASE}\` ${EMOJIS.CURRENCY}`,
     ];
     if (twitchBonus)
       lines.push(

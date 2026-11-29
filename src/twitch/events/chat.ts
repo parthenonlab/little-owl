@@ -4,6 +4,7 @@ import {
   COMMAND_MAP,
   CONFIG,
   COPY,
+  ECONOMY,
   EMOTES,
   IGNORE_LIST,
   URLS,
@@ -50,28 +51,18 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
   const redeemId = event.rewardId;
 
   if (redeemId) {
-    let points = 0;
+    const reward = ECONOMY.CHANNEL_POINTS.find(
+      ({ rewardId }) => rewardId === redeemId,
+    );
 
-    switch (redeemId) {
-      case CONFIG.TWITCH_REWARDS.REDEEM100:
-        points = 100;
-        break;
-      case CONFIG.TWITCH_REWARDS.REDEEM500:
-        points = 500;
-        break;
-      case CONFIG.TWITCH_REWARDS.REDEEM1K:
-        points = 1000;
-        break;
-    }
-
-    if (!points) return;
+    if (!reward) return;
 
     log({
       type: 'accounts',
-      description: `${chatterName} has claimed ${points} channel points to ${points} ${CONFIG.CURRENCY.PLURAL}!`,
+      description: `${chatterName} has claimed ${reward.silver} channel points to ${reward.silver} ${CONFIG.CURRENCY.PLURAL}!`,
     });
 
-    await incTwitchUser(chatterId, 'cash', points);
+    await incTwitchUser(chatterId, 'cash', reward.silver);
     return;
   }
 
@@ -158,5 +149,5 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
   if (!isValid) return;
 
-  await incTwitchUser(chatterId, 'cash', 1);
+  await incTwitchUser(chatterId, 'cash', ECONOMY.CHAT_REWARD.TWITCH);
 };

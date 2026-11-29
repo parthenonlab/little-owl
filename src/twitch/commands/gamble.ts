@@ -1,6 +1,6 @@
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, EMOTES } from '@/constants';
+import { CONFIG, ECONOMY, EMOTES } from '@/constants';
 import { getCurrency, isNumber, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
@@ -32,8 +32,8 @@ export const onGamble = async (user: UserDocument, args: string[]) => {
   if (amount < 1) return;
 
   const probability = {
-    win: CONFIG.GAMBLE.WIN_PERCENT / 100,
-    loss: 1 - CONFIG.GAMBLE.WIN_PERCENT / 100,
+    win: ECONOMY.GAMBLE.WIN_PERCENT / 100,
+    loss: 1 - ECONOMY.GAMBLE.WIN_PERCENT / 100,
   };
 
   const result = weightedRandom(probability);

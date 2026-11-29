@@ -1,5 +1,7 @@
 import { kantoPokemon } from './kanto';
 
+export * from './explore';
+export * from './inventory';
 export * from './prompts';
 export * from './shop';
 export * from './types';

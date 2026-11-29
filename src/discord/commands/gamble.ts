@@ -2,7 +2,7 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
 import { formatNumberToCode, getCurrency, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
@@ -55,8 +55,8 @@ export const Gamble = {
     }
 
     const probability = {
-      win: CONFIG.GAMBLE.WIN_PERCENT / 100,
-      loss: 1 - CONFIG.GAMBLE.WIN_PERCENT / 100,
+      win: ECONOMY.GAMBLE.WIN_PERCENT / 100,
+      loss: 1 - ECONOMY.GAMBLE.WIN_PERCENT / 100,
     };
 
     const result = weightedRandom(probability);

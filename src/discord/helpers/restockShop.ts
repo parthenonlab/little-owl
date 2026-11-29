@@ -1,6 +1,7 @@
 import { ColorResolvable, EmbedBuilder } from 'discord.js';
 
 import { CONFIG } from '@/constants';
+import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
 import { getShopStock, updateShopStock } from '@/state/shop';
@@ -19,25 +20,26 @@ const sendRestockMessage = async (message: string) => {
   }
 };
 
-/** Restocks pokeballs, greatballs, and ultraballs to their daily limits. */
+/** Restocks pokeballs, greatballs, and ultraballs to their default stock. */
 export const restockShopDaily = async () => {
+  const { pokeball, greatball, ultraball } = DEFAULT_SHOP_STATE;
   const stock = getShopStock();
 
   if (
-    stock.pokeball === 250 &&
-    stock.greatball === 100 &&
-    stock.ultraball === 50
+    stock.pokeball === pokeball &&
+    stock.greatball === greatball &&
+    stock.ultraball === ultraball
   )
     return;
 
-  await updateShopStock({ pokeball: 250, greatball: 100, ultraball: 50 });
+  await updateShopStock({ pokeball, greatball, ultraball });
   await sendRestockMessage('The Poké Mart has been restocked.');
 };
 
-/** Restocks masterballs to their weekly limit. */
+/** Restocks masterballs to their default stock once they sell out. */
 export const restockShopWeekly = async () => {
   if (getShopStock().masterball !== 0) return;
 
-  await updateShopStock({ masterball: 1 });
+  await updateShopStock({ masterball: DEFAULT_SHOP_STATE.masterball });
   await sendRestockMessage('A Master Ball is now available!');
 };

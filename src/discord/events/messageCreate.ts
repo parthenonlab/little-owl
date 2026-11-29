@@ -1,6 +1,6 @@
 import { Message } from 'discord.js';
 
-import { CONFIG, EMOJIS } from '@/constants';
+import { CONFIG, ECONOMY, EMOJIS } from '@/constants';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
@@ -106,7 +106,9 @@ export const onMessageCreate = async (message: Message) => {
     words.length > 2 && words.some(word => wordRegex.test(word));
   const isValidAttachment = !!message.attachments.first();
 
-  const incAmount = isValidAttachment ? 2 : 1;
+  const incAmount = isValidAttachment
+    ? ECONOMY.CHAT_REWARD.DISCORD_ATTACHMENT
+    : ECONOMY.CHAT_REWARD.DISCORD;
   const isValid = isValidMsg || isValidAttachment;
 
   if (!isValid) return;

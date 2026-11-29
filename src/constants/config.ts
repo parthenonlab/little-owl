@@ -42,9 +42,6 @@ export const CONFIG = {
     PLURAL: 'silver coins',
     SINGLE: 'silver coin',
   },
-  GAMBLE: {
-    WIN_PERCENT: 45,
-  },
   ROLES: {
     DEFAULT: {
       ID: '299308298467803136',
@@ -62,10 +59,5 @@ export const CONFIG = {
   },
   TWITCH_GAMES: {
     OVERWATCH: '515025',
-  },
-  TWITCH_REWARDS: {
-    REDEEM100: 'af2d04b1-2cc6-4f09-a555-954ff7e3aadb',
-    REDEEM500: 'a54efdc9-caa9-45ba-9d48-822333d4c30b',
-    REDEEM1K: '270d9a74-dd9d-43c5-861d-f8bd56a78fc6',
   },
 };
