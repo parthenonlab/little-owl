@@ -8,6 +8,7 @@ import {
   formatNumberToCode,
   getCurrency,
   getWager,
+  isNumber,
   weightedRandom,
 } from '@/lib/utils';
 
@@ -60,9 +61,9 @@ export const Gamble = {
     }
 
     const arg = interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value;
-    const amount = typeof arg === 'string' ? parseInt(arg, 10) : 0;
+    const input = typeof arg === 'string' ? arg : '';
 
-    if (isNaN(amount) && arg !== 'all' && arg !== 'half') {
+    if (!isNumber(input) && input !== 'all' && input !== 'half') {
       reply({
         content: replies.invalidInput,
         ephemeral: true,
@@ -71,7 +72,7 @@ export const Gamble = {
       return;
     }
 
-    const wager = getWager(arg, amount, user.cash);
+    const wager = getWager(input, parseInt(input, 10), user.cash);
 
     if (wager < 1) {
       reply({

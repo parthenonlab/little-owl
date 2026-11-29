@@ -55,6 +55,13 @@ describe('onGive', () => {
     );
   });
 
+  it('ignores users giving to themselves', async () => {
+    await onGive(sender, sender, 30);
+
+    expect(spendTwitchUserCash).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
+  });
+
   it('refunds the sender when the credit fails', async () => {
     (spendTwitchUserCash as jest.Mock).mockResolvedValue({ cash: 70 });
     (incTwitchUser as jest.Mock).mockResolvedValueOnce(null);

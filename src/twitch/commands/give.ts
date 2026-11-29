@@ -29,6 +29,7 @@ export const onGive = async (
     }`,
   };
 
+  if (user.twitch_id === recipient.twitch_id) return;
   if (user.cash < 1) return say(replies.noPoints);
   if (user.cash < value) return say(replies.notEnough);
 
