@@ -13,6 +13,7 @@ export * from './handleButtonInteraction';
 export * from './handleCommandInteraction';
 export * from './handleModalInteraction';
 export * from './log';
+export * from './logFooters';
 export * from './registerDiscordCommands';
 export * from './reply';
 export * from './restockShop';

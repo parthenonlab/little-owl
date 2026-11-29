@@ -3,7 +3,7 @@ import { GuildMember } from 'discord.js';
 import { CONFIG } from '@/constants';
 import { logger } from '@/lib/logger';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
 export const onGuildMemberAdd = async (member: GuildMember) => {
   // An empty role ID turns the welcome role off
@@ -25,7 +25,7 @@ export const onGuildMemberAdd = async (member: GuildMember) => {
     log({
       type: 'members',
       description: `${member.user.username} aka ${member.displayName} has joined the server.`,
-      footer: `Discord User ID: ${member.id}`,
+      footer: discordUserFooter(member.id),
     });
   } catch (error) {
     logger.error(

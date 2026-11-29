@@ -1,10 +1,11 @@
 import { RepliableInteraction } from 'discord.js';
 
-import { COPY } from '@/constants';
 import { Feature } from '@/interfaces/settings';
 import { isFeatureEnabled } from '@/state/settings';
 
 import { reply } from './reply';
+
+const DISABLED = 'This command is not enabled in the server.';
 
 /**
  * Check whether a feature is on, replying with the disabled message if it isn't.
@@ -18,7 +19,7 @@ export const checkFeatureEnabled = async (
   interaction: RepliableInteraction,
 ): Promise<boolean> => {
   if (!isFeatureEnabled(feature)) {
-    await reply({ content: COPY.DISABLED, ephemeral: true, interaction });
+    await reply({ content: DISABLED, ephemeral: true, interaction });
     return false;
   }
 

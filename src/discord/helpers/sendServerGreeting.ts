@@ -1,8 +1,18 @@
-import { CONFIG, DAY_MAP, EMOJIS } from '@/constants';
+import { CONFIG, EMOJIS } from '@/constants';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
 
 const MAX_GREETING_EVENTS = 2;
+
+const DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 const isSameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() &&
@@ -23,7 +33,7 @@ export const sendServerGreeting = async () => {
   if (!channel?.isTextBased()) return;
 
   const now = new Date();
-  const today = DAY_MAP[now.getDay()];
+  const today = DAY_NAMES[now.getDay()];
   const events = await server.scheduledEvents.fetch();
 
   const todayEvents = [...events.values()]

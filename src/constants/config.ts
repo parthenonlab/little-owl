@@ -22,10 +22,6 @@ export const CONFIG = {
       TWITCH_NOTIFICATIONS: '1012124179371405353',
     },
   },
-  CURRENCY: {
-    PLURAL: 'silver coins',
-    SINGLE: 'silver coin',
-  },
   ROLES: {
     DEFAULT: {
       ID: '299308298467803136',

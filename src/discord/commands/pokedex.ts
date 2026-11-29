@@ -6,13 +6,18 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { COPY, EMOJIS, URLS } from '@/constants';
+import { EMOJIS, URLS } from '@/constants';
 import { logger } from '@/lib/logger';
+
+const TEXT = {
+  NAME: 'pokedex',
+  DESCRIPTION: 'View your Pokédex on Parthenon!',
+};
 
 export const Pokedex = {
   data: new SlashCommandBuilder()
-    .setName(COPY.POKEDEX.NAME)
-    .setDescription(COPY.POKEDEX.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'pokedex' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -34,7 +39,7 @@ export const Pokedex = {
       logger.error(
         {
           err: error,
-          command: COPY.POKEDEX.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
@@ -42,6 +47,6 @@ export const Pokedex = {
     }
   },
   getName: (): string => {
-    return COPY.POKEDEX.NAME;
+    return TEXT.NAME;
   },
 };

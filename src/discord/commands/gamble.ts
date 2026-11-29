@@ -2,7 +2,7 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
+import { COPY, ECONOMY, EMOJIS } from '@/constants';
 import { formatNumberToCode, getCurrency, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
@@ -10,14 +10,24 @@ import { incDiscordUser } from '@/services/user';
 
 import { reply } from '../helpers';
 
+const TEXT = {
+  DESCRIPTION: `Play your ${COPY.CURRENCY.PLURAL} for a chance to double it`,
+  OPTIONS: {
+    AMOUNT: {
+      NAME: 'amount',
+      DESCRIPTION: 'Enter a specific amount, "all" or "half"',
+    },
+  },
+};
+
 export const Gamble = {
   data: new SlashCommandBuilder()
-    .setName(COPY.GAMBLE.NAME)
-    .setDescription(COPY.GAMBLE.DESCRIPTION)
+    .setName(COPY.COMMAND_NAMES.GAMBLE)
+    .setDescription(TEXT.DESCRIPTION)
     .addStringOption(option =>
       option
-        .setName(COPY.GAMBLE.OPTION_NAME)
-        .setDescription(COPY.GAMBLE.OPTION_DESCRIPTION)
+        .setName(TEXT.OPTIONS.AMOUNT.NAME)
+        .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
         .setRequired(true),
     ),
   feature: 'gamble' as const,
@@ -27,10 +37,10 @@ export const Gamble = {
   ) => {
     const replies = {
       invalidInput: 'Enter a specific amount, "all", or "half".',
-      invalidNegative: `You should gamble at least 1 ${CONFIG.CURRENCY.SINGLE}.`,
-      lostAll: `You lost all of your ${CONFIG.CURRENCY.PLURAL}. ${EMOJIS.GAMBLE.LOST}`,
-      noPoints: `You have no ${CONFIG.CURRENCY.SINGLE} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
-      notEnough: `You don't have enough ${CONFIG.CURRENCY.PLURAL} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
+      invalidNegative: `You should gamble at least 1 ${COPY.CURRENCY.SINGLE}.`,
+      lostAll: `You lost all of your ${COPY.CURRENCY.PLURAL}. ${EMOJIS.GAMBLE.LOST}`,
+      noPoints: `You have no ${COPY.CURRENCY.SINGLE} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
+      notEnough: `You don't have enough ${COPY.CURRENCY.PLURAL} to gamble. ${EMOJIS.GAMBLE.INVALID}`,
     };
 
     if (user.cash < 1) {
@@ -119,6 +129,6 @@ export const Gamble = {
     });
   },
   getName: (): string => {
-    return COPY.GAMBLE.NAME;
+    return COPY.COMMAND_NAMES.GAMBLE;
   },
 };

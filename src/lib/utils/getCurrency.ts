@@ -1,4 +1,4 @@
-import { CONFIG } from '@/constants';
+import { COPY } from '@/constants';
 
 /**
  * Returns the singular or plural currency label based on the value.
@@ -7,5 +7,5 @@ import { CONFIG } from '@/constants';
  * @returns The appropriate currency label.
  */
 export const getCurrency = (value: number): string => {
-  return value > 1 ? CONFIG.CURRENCY.PLURAL : CONFIG.CURRENCY.SINGLE;
+  return value > 1 ? COPY.CURRENCY.PLURAL : COPY.CURRENCY.SINGLE;
 };

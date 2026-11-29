@@ -4,7 +4,7 @@ jest.mock('@/lib/clients', () => ({
 }));
 jest.mock('@/twitch/helpers/say', () => ({ say: jest.fn() }));
 
-import { CONFIG, COPY } from '@/constants';
+import { CONFIG } from '@/constants';
 import { helix } from '@/lib/clients';
 import { logger } from '@/lib/logger';
 
@@ -17,11 +17,11 @@ import {
   setTwitchIds,
 } from '@/state/twitch';
 
-import { chatReminder } from '@/twitch/helpers/chatReminder';
+import { TWITCH_REMINDERS, chatReminder } from '@/twitch/helpers/chatReminder';
 import { say } from '@/twitch/helpers/say';
 
 const getStream = helix.streams.getStreamByUserId as jest.Mock;
-const REMINDERS = COPY.TWITCH_REMINDERS;
+const REMINDERS = TWITCH_REMINDERS;
 const OVERWATCH = CONFIG.TWITCH.GAMES.OVERWATCH;
 
 const firstIndex = (predicate: (game?: string) => boolean) =>

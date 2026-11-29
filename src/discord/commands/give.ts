@@ -6,26 +6,34 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode, getCurrency } from '@/lib/utils';
 import { incDiscordUser } from '@/services/user';
 
 import { reply } from '../helpers';
 
+const TEXT = {
+  DESCRIPTION: `Give ${COPY.CURRENCY.PLURAL} to another user`,
+  OPTIONS: {
+    USER: { NAME: 'user', DESCRIPTION: 'Enter recipient username' },
+    AMOUNT: { NAME: 'amount', DESCRIPTION: 'Enter a specific amount to give' },
+  },
+};
+
 export const Give = {
   data: new SlashCommandBuilder()
-    .setName(COPY.GIVE.NAME)
-    .setDescription(COPY.GIVE.DESCRIPTION)
+    .setName(COPY.COMMAND_NAMES.GIVE)
+    .setDescription(TEXT.DESCRIPTION)
     .addUserOption(option =>
       option
-        .setName(COPY.GIVE.OPTION1_NAME)
-        .setDescription(COPY.GIVE.OPTION1_DESCRIPTION)
+        .setName(TEXT.OPTIONS.USER.NAME)
+        .setDescription(TEXT.OPTIONS.USER.DESCRIPTION)
         .setRequired(true),
     )
     .addNumberOption(option =>
       option
-        .setName(COPY.GIVE.OPTION2_NAME)
-        .setDescription(COPY.GIVE.OPTION2_DESCRIPTION)
+        .setName(TEXT.OPTIONS.AMOUNT.NAME)
+        .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
         .setRequired(true),
     ),
   feature: 'give' as const,
@@ -37,10 +45,10 @@ export const Give = {
     const amount = Number(interaction.options.get('amount')?.value) || 0;
 
     const replies = {
-      invalidNegative: `You should give at least 1 ${CONFIG.CURRENCY.SINGLE}.`,
-      invalidRecipient: `You can't give yourself ${CONFIG.CURRENCY.PLURAL}. ${EMOJIS.GIVE.INVALID}`,
-      noPoints: `Sorry, you have no ${CONFIG.CURRENCY.SINGLE} to give. ${EMOJIS.GIVE.INVALID}`,
-      notEnough: `Sorry, you don't have enough ${CONFIG.CURRENCY.PLURAL} to give. ${EMOJIS.GIVE.INVALID}`,
+      invalidNegative: `You should give at least 1 ${COPY.CURRENCY.SINGLE}.`,
+      invalidRecipient: `You can't give yourself ${COPY.CURRENCY.PLURAL}. ${EMOJIS.GIVE.INVALID}`,
+      noPoints: `Sorry, you have no ${COPY.CURRENCY.SINGLE} to give. ${EMOJIS.GIVE.INVALID}`,
+      notEnough: `Sorry, you don't have enough ${COPY.CURRENCY.PLURAL} to give. ${EMOJIS.GIVE.INVALID}`,
       success: `You gave ${recipient.displayName} ${formatNumberToCode(amount)} ${getCurrency(
         amount,
       )}.`,
@@ -92,6 +100,6 @@ export const Give = {
     });
   },
   getName: (): string => {
-    return COPY.GIVE.NAME;
+    return COPY.COMMAND_NAMES.GIVE;
   },
 };

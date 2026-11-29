@@ -49,7 +49,7 @@ describe('Settings', () => {
     await Settings.execute(makeInteraction({ guildId: 'main' }));
 
     expect(replyContent()).toMatchObject({
-      content: COPY.SETTINGS.ADMIN_ONLY,
+      content: 'This command is only available in the admin server.',
       ephemeral: true,
     });
     expect(saveFeature).not.toHaveBeenCalled();

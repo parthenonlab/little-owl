@@ -7,6 +7,26 @@ import { getFeatures, setFeatureEnabled } from '@/state/settings';
 
 import { log, reply } from '../helpers';
 
+const TEXT = {
+  NAME: 'settings',
+  DESCRIPTION: '[Admin] View or toggle bot features',
+  ADMIN_ONLY: 'This command is only available in the admin server.',
+  SUBCOMMANDS: {
+    VIEW: {
+      NAME: 'view',
+      DESCRIPTION: 'List every feature and whether it is on',
+    },
+    TOGGLE: { NAME: 'toggle', DESCRIPTION: 'Turn a feature on or off' },
+  },
+  OPTIONS: {
+    FEATURE: { NAME: 'feature', DESCRIPTION: 'Feature to change' },
+    ENABLED: {
+      NAME: 'enabled',
+      DESCRIPTION: 'Whether the feature should be on',
+    },
+  },
+};
+
 const isFeature = (value: string): value is Feature =>
   (FEATURES as readonly string[]).includes(value);
 
@@ -27,9 +47,9 @@ const viewSettings = (interaction: ChatInputCommandInteraction) => {
 };
 
 const toggleSetting = async (interaction: ChatInputCommandInteraction) => {
-  const value = interaction.options.getString(COPY.SETTINGS.OPTION1_NAME, true);
+  const value = interaction.options.getString(TEXT.OPTIONS.FEATURE.NAME, true);
   const enabled = interaction.options.getBoolean(
-    COPY.SETTINGS.OPTION2_NAME,
+    TEXT.OPTIONS.ENABLED.NAME,
     true,
   );
 
@@ -64,21 +84,21 @@ const toggleSetting = async (interaction: ChatInputCommandInteraction) => {
 
 export const Settings = {
   data: new SlashCommandBuilder()
-    .setName(COPY.SETTINGS.NAME)
-    .setDescription(COPY.SETTINGS.DESCRIPTION)
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION)
     .addSubcommand(subcommand =>
       subcommand
-        .setName(COPY.SETTINGS.VIEW_NAME)
-        .setDescription(COPY.SETTINGS.VIEW_DESCRIPTION),
+        .setName(TEXT.SUBCOMMANDS.VIEW.NAME)
+        .setDescription(TEXT.SUBCOMMANDS.VIEW.DESCRIPTION),
     )
     .addSubcommand(subcommand =>
       subcommand
-        .setName(COPY.SETTINGS.TOGGLE_NAME)
-        .setDescription(COPY.SETTINGS.TOGGLE_DESCRIPTION)
+        .setName(TEXT.SUBCOMMANDS.TOGGLE.NAME)
+        .setDescription(TEXT.SUBCOMMANDS.TOGGLE.DESCRIPTION)
         .addStringOption(option =>
           option
-            .setName(COPY.SETTINGS.OPTION1_NAME)
-            .setDescription(COPY.SETTINGS.OPTION1_DESCRIPTION)
+            .setName(TEXT.OPTIONS.FEATURE.NAME)
+            .setDescription(TEXT.OPTIONS.FEATURE.DESCRIPTION)
             .setRequired(true)
             // Discord allows at most 25 choices
             .addChoices(
@@ -87,8 +107,8 @@ export const Settings = {
         )
         .addBooleanOption(option =>
           option
-            .setName(COPY.SETTINGS.OPTION2_NAME)
-            .setDescription(COPY.SETTINGS.OPTION2_DESCRIPTION)
+            .setName(TEXT.OPTIONS.ENABLED.NAME)
+            .setDescription(TEXT.OPTIONS.ENABLED.DESCRIPTION)
             .setRequired(true),
         ),
     ),
@@ -97,19 +117,19 @@ export const Settings = {
 
     if (interaction.guildId !== ADMIN_SERVER_ID) {
       return reply({
-        content: COPY.SETTINGS.ADMIN_ONLY,
+        content: TEXT.ADMIN_ONLY,
         ephemeral: true,
         interaction,
       });
     }
 
-    if (interaction.options.getSubcommand() === COPY.SETTINGS.VIEW_NAME) {
+    if (interaction.options.getSubcommand() === TEXT.SUBCOMMANDS.VIEW.NAME) {
       return viewSettings(interaction);
     }
 
     return toggleSetting(interaction);
   },
   getName: (): string => {
-    return COPY.SETTINGS.NAME;
+    return TEXT.NAME;
   },
 };

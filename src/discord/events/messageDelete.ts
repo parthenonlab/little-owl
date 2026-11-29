@@ -2,7 +2,7 @@ import { Message, PartialMessage } from 'discord.js';
 
 import { truncateAtWord } from '@/lib/utils';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
 // Keeps the content within the 4096-character embed description limit
 const MAX_CONTENT_LENGTH = 3500;
@@ -26,7 +26,7 @@ export const onMessageDelete = async (message: Message | PartialMessage) => {
   }
 
   const footer = [
-    author && `Discord User ID: ${author.id}`,
+    author && discordUserFooter(author.id),
     `Posted on ${message.createdAt}`,
   ]
     .filter(Boolean)

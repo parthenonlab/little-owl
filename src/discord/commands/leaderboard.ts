@@ -6,14 +6,19 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { COLORS, CONFIG, COPY } from '@/constants';
+import { COLORS, COPY } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getDiscordLeaderboard } from '@/services/user';
 
+const TEXT = {
+  NAME: 'leaderboard',
+  DESCRIPTION: `Display a leaderboard based on amount of ${COPY.CURRENCY.PLURAL}`,
+};
+
 export const Leaderboard = {
   data: new SlashCommandBuilder()
-    .setName(COPY.LEADERBOARD.NAME)
-    .setDescription(COPY.LEADERBOARD.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'leaderboard' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
     try {
@@ -21,7 +26,7 @@ export const Leaderboard = {
 
       if (!leaderboardUsers.length) {
         await interaction.reply({
-          content: `Awkward.. it looks like nobody has any ${CONFIG.CURRENCY.SINGLE} right now.`,
+          content: `Awkward.. it looks like nobody has any ${COPY.CURRENCY.SINGLE} right now.`,
           flags: MessageFlags.Ephemeral,
         });
         return;
@@ -42,7 +47,7 @@ export const Leaderboard = {
         return `${i + 1}. ${name}  ${cash}  ${medal}`;
       });
 
-      const description = `Here are the users with the highest ${CONFIG.CURRENCY.PLURAL}!`;
+      const description = `Here are the users with the highest ${COPY.CURRENCY.PLURAL}!`;
       const content = `\`\`\`\n${rows.join('\n')}\n\`\`\``;
 
       const embed = new EmbedBuilder()
@@ -55,12 +60,12 @@ export const Leaderboard = {
       logger.error(
         {
           err: error,
-          command: COPY.LEADERBOARD.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
       );
     }
   },
-  getName: () => COPY.LEADERBOARD.NAME,
+  getName: () => TEXT.NAME,
 };

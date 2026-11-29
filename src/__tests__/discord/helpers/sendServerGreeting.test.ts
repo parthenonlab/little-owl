@@ -5,7 +5,7 @@ jest.mock('@/lib/config', () => ({
   getENV: jest.fn(() => ({ SERVER_ID: 'server' })),
 }));
 
-import { CONFIG, DAY_MAP } from '@/constants';
+import { CONFIG } from '@/constants';
 import { sendServerGreeting } from '@/discord/helpers/sendServerGreeting';
 import { discord } from '@/lib/clients';
 
@@ -46,7 +46,7 @@ describe('sendServerGreeting', () => {
 
   afterEach(() => jest.useRealTimers());
 
-  const greeting = `Happy ${DAY_MAP[NOW.getDay()]}, everyone!`;
+  const greeting = `Happy Friday, everyone!`;
 
   it('does nothing when the server is missing', async () => {
     getGuild.mockReturnValue(undefined);

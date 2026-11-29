@@ -9,13 +9,33 @@ import { Browser } from 'puppeteer';
 import { UserDocument } from '@parthenonlab/models';
 
 import { FIGTREE_FONT_FACE } from '@/assets/fonts';
-import { COPY, MONTH_MAP } from '@/constants';
+
 import { SilverIcon, StarIcon } from '@/icons';
 import { logger } from '@/lib/logger';
 import { formatNumberToString, parseHexToRGB } from '@/lib/utils';
 import { getDiscordUserRank, setDiscordUser } from '@/services/user';
 
 import { useBrowser } from '../helpers';
+
+const MONTH_ABBREVIATIONS = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+];
+
+const TEXT = {
+  NAME: 'profile',
+  DESCRIPTION: 'Display your profile',
+};
 
 /**
  * Render the profile card HTML and screenshot the `#profile` element.
@@ -55,8 +75,8 @@ const renderProfileImage = async (
 
 export const Profile = {
   data: new SlashCommandBuilder()
-    .setName(COPY.PROFILE.NAME)
-    .setDescription(COPY.PROFILE.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'profile' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
@@ -183,7 +203,7 @@ export const Profile = {
       <body>
         <div id="profile">
           <p class="membership">MEMBER SINCE ${
-            MONTH_MAP[member.joinedAt?.getMonth() || 0]
+            MONTH_ABBREVIATIONS[member.joinedAt?.getMonth() || 0]
           } ${member.joinedAt?.getFullYear()}</p>
           <div class="content">
             <figure class="avatar">
@@ -238,7 +258,7 @@ export const Profile = {
         logger.error(
           {
             err: error,
-            command: COPY.PROFILE.NAME,
+            command: TEXT.NAME,
             discordId: interaction.user.id,
           },
           'Failed to send profile card',
@@ -247,6 +267,6 @@ export const Profile = {
     });
   },
   getName: (): string => {
-    return COPY.PROFILE.NAME;
+    return TEXT.NAME;
   },
 };

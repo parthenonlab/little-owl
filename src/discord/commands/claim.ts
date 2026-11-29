@@ -13,6 +13,11 @@ import { incDiscordUser } from '@/services/user';
 
 import { reply } from '../helpers';
 
+const TEXT = {
+  NAME: 'claim',
+  DESCRIPTION: `Claim your daily ${COPY.CURRENCY.PLURAL}`,
+};
+
 const getTwitchTierBonus = (member: GuildMember): number => {
   const roles = CONFIG.ROLES.SUBSCRIBER;
   if (member.roles.cache.has(roles.TWITCH_TIER3))
@@ -26,8 +31,8 @@ const getTwitchTierBonus = (member: GuildMember): number => {
 
 export const Claim = {
   data: new SlashCommandBuilder()
-    .setName(COPY.CLAIM.NAME)
-    .setDescription(COPY.CLAIM.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'claim' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
@@ -70,7 +75,7 @@ export const Claim = {
 
     if (!updated) {
       reply({
-        content: 'Something went wrong. Please try again later.',
+        content: COPY.ERROR.GENERIC,
         ephemeral: true,
         interaction,
       });
@@ -105,12 +110,12 @@ export const Claim = {
       logger.error(
         {
           err: error,
-          command: COPY.CLAIM.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
       );
     }
   },
-  getName: (): string => COPY.CLAIM.NAME,
+  getName: (): string => TEXT.NAME,
 };

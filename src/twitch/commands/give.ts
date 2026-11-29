@@ -1,6 +1,6 @@
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG } from '@/constants';
+import { COPY } from '@/constants';
 import { getCurrency } from '@/lib/utils';
 import { incTwitchUser } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
@@ -15,8 +15,8 @@ export const onGive = async (
   if (!isFeatureEnabled('give')) return;
 
   const replies = {
-    noPoints: `${user.twitch_username} you have no ${CONFIG.CURRENCY.SINGLE} to give.`,
-    notEnough: `${user.twitch_username} you don't have enough ${CONFIG.CURRENCY.PLURAL} to give.`,
+    noPoints: `${user.twitch_username} you have no ${COPY.CURRENCY.SINGLE} to give.`,
+    notEnough: `${user.twitch_username} you don't have enough ${COPY.CURRENCY.PLURAL} to give.`,
     success: `${user.twitch_username} gave ${value} ${getCurrency(value)} to ${
       recipient.twitch_username
     }`,

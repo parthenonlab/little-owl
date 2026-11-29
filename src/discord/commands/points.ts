@@ -7,10 +7,14 @@ import { formatNumberToCode } from '@/lib/utils';
 
 import { reply } from '../helpers';
 
+const TEXT = {
+  DESCRIPTION: `Display the amount of ${COPY.CURRENCY.PLURAL} you have`,
+};
+
 export const Points = {
   data: new SlashCommandBuilder()
-    .setName(COPY.POINTS.NAME)
-    .setDescription(COPY.POINTS.DESCRIPTION),
+    .setName(COPY.COMMAND_NAMES.POINTS)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'points' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
@@ -23,6 +27,6 @@ export const Points = {
     });
   },
   getName: (): string => {
-    return COPY.POINTS.NAME;
+    return COPY.COMMAND_NAMES.POINTS;
   },
 };

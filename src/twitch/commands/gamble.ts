@@ -1,6 +1,6 @@
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, ECONOMY, EMOTES } from '@/constants';
+import { COPY, ECONOMY, EMOTES } from '@/constants';
 import { getCurrency, isNumber, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
@@ -13,9 +13,9 @@ export const onGamble = async (user: UserDocument, args: string[]) => {
   if (!isFeatureEnabled('gamble')) return;
 
   const replies = {
-    lostAll: `${user.twitch_username} lost all of their ${CONFIG.CURRENCY.PLURAL}. ${EMOTES.GAMBLE.LOST}`,
-    noPoints: `${user.twitch_username} you have no ${CONFIG.CURRENCY.SINGLE} to gamble. ${EMOTES.GAMBLE.LOST}`,
-    notEnough: `${user.twitch_username} you don't have enough ${CONFIG.CURRENCY.PLURAL} to gamble. ${EMOTES.GAMBLE.INVALID}`,
+    lostAll: `${user.twitch_username} lost all of their ${COPY.CURRENCY.PLURAL}. ${EMOTES.GAMBLE.LOST}`,
+    noPoints: `${user.twitch_username} you have no ${COPY.CURRENCY.SINGLE} to gamble. ${EMOTES.GAMBLE.LOST}`,
+    notEnough: `${user.twitch_username} you don't have enough ${COPY.CURRENCY.PLURAL} to gamble. ${EMOTES.GAMBLE.INVALID}`,
   };
 
   if (user.cash < 1) {

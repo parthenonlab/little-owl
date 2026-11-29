@@ -28,6 +28,11 @@ import { incDiscordUser } from '@/services/user';
 
 import { getTotalBalls, getUpgradePrice, reply } from '../helpers';
 
+const TEXT = {
+  NAME: 'inventory',
+  DESCRIPTION: 'Check your inventory',
+};
+
 const renderInventory = async (
   user: UserDocument,
   inventory: InventoryDocument,
@@ -69,8 +74,8 @@ const renderInventory = async (
 
 export const Inventory = {
   data: new SlashCommandBuilder()
-    .setName(COPY.INVENTORY.NAME)
-    .setDescription(COPY.INVENTORY.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'inventory' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
@@ -117,7 +122,7 @@ export const Inventory = {
       logger.error(
         {
           err: error,
-          command: COPY.INVENTORY.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
@@ -125,7 +130,7 @@ export const Inventory = {
     }
   },
   getName: (): string => {
-    return COPY.INVENTORY.NAME;
+    return TEXT.NAME;
   },
   onUpgradeClick: async (
     interaction: ButtonInteraction,
@@ -184,7 +189,7 @@ export const Inventory = {
       logger.error(
         {
           err: error,
-          command: COPY.INVENTORY.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to update interaction',

@@ -1,6 +1,6 @@
 import { EventSubChannelBanModerationEvent } from '@twurple/eventsub-base';
 
-import { log } from '@/discord/helpers';
+import { log, twitchUserFooter } from '@/discord/helpers';
 import { deleteTwitchUser } from '@/services/user';
 
 export const onBan = async (event: EventSubChannelBanModerationEvent) => {
@@ -19,6 +19,6 @@ export const onBan = async (event: EventSubChannelBanModerationEvent) => {
   log({
     type: 'accounts',
     description: `Record for ${userName} has been removed from the users collection.`,
-    footer: `Twitch Username: ${userName}`,
+    footer: twitchUserFooter(userName),
   });
 };

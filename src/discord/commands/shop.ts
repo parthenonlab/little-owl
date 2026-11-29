@@ -14,7 +14,7 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { COLORS, CONFIG, COPY } from '@/constants';
+import { COLORS, COPY } from '@/constants';
 import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
 import { PokeballObject } from '@/interfaces/pokemon';
 import { logger } from '@/lib/logger';
@@ -26,6 +26,11 @@ import { hasEncounter } from '@/state/encounters';
 import { getShopStock, updateShopStock } from '@/state/shop';
 
 import { getInventorySpace, getShopActions, reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'shop',
+  DESCRIPTION: `Browse the shop and buy items with your ${COPY.CURRENCY.PLURAL}!`,
+};
 
 const getNextDailyRestock = (): number => {
   const next = new Date();
@@ -96,8 +101,8 @@ const renderShop = async (
 
 export const Shop = {
   data: new SlashCommandBuilder()
-    .setName(COPY.SHOP.NAME)
-    .setDescription(COPY.SHOP.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'shop' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
@@ -105,7 +110,7 @@ export const Shop = {
   ) => {
     if (hasEncounter(interaction.user.id)) {
       reply({
-        content: 'There is currently a Pokémon in front of you!',
+        content: COPY.ENCOUNTER_ACTIVE,
         ephemeral: true,
         interaction: interaction,
       });
@@ -138,13 +143,13 @@ export const Shop = {
       });
     } catch (error) {
       logger.error(
-        { err: error, command: COPY.SHOP.NAME, discordId: interaction.user.id },
+        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
         'Failed to reply to command',
       );
     }
   },
   getName: (): string => {
-    return COPY.SHOP.NAME;
+    return TEXT.NAME;
   },
   onBuyClick: async (
     interaction: ButtonInteraction,
@@ -202,7 +207,7 @@ export const Shop = {
 
     if (totalPrice > user.cash) {
       await interaction.reply({
-        content: `You don't have enough ${CONFIG.CURRENCY.PLURAL} to buy ${amount} ${pokeball.label}.`,
+        content: `You don't have enough ${COPY.CURRENCY.PLURAL} to buy ${amount} ${pokeball.label}.`,
         flags: MessageFlags.Ephemeral,
       });
       return;
@@ -271,7 +276,7 @@ export const Shop = {
       });
     } catch (error) {
       logger.error(
-        { err: error, command: COPY.SHOP.NAME, discordId: interaction.user.id },
+        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
         'Failed to update interaction',
       );
     }

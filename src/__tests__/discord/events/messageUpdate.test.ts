@@ -1,4 +1,7 @@
-jest.mock('@/discord/helpers', () => ({ log: jest.fn() }));
+jest.mock('@/discord/helpers', () => ({
+  ...jest.requireActual('@/discord/helpers/logFooters'),
+  log: jest.fn(),
+}));
 
 import { Message, PartialMessage } from 'discord.js';
 

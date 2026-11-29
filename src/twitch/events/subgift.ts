@@ -1,5 +1,6 @@
 import { EventSubChannelChatSubGiftNotificationEvent } from '@twurple/eventsub-base';
 
+import { COPY } from '@/constants';
 import { log } from '@/discord/helpers';
 import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
@@ -8,7 +9,7 @@ export const onSubGift = async (
 ) => {
   const { recipientId, recipientName } = event;
   const gifter = event.chatterIsAnonymous
-    ? 'An anonymous gifter'
+    ? COPY.ANONYMOUS_GIFTER
     : event.chatterName;
 
   log({

@@ -1,14 +1,6 @@
 import { EventSubChannelChatMessageEvent } from '@twurple/eventsub-base';
 
-import {
-  COMMAND_MAP,
-  CONFIG,
-  COPY,
-  ECONOMY,
-  EMOTES,
-  IGNORE_LIST,
-  URLS,
-} from '@/constants';
+import { COPY, ECONOMY, EMOTES, URLS } from '@/constants';
 
 import { log } from '@/discord/helpers';
 import { getCurrency, isNumber, parseSubMonths } from '@/lib/utils';
@@ -28,7 +20,38 @@ import { say } from '../helpers/say';
 
 import { onCheer } from './cheer';
 
-const infoCommands = ['bsky', 'discord', 'dstmods', 'steam', 'switch', 'web'];
+const TEXT = {
+  /** Twitch-only commands. Shared Discord/Twitch command names are in `COPY.COMMAND_NAMES`. */
+  COMMANDS: {
+    COMMANDS: 'commands',
+    HUG: 'hug',
+    LURK: 'lurk',
+  },
+  /** `!name` replies with the link or code. */
+  INFO: {
+    bsky: 'https://bsky.app/profile/athenaus.io',
+    discord: 'https://discord.gg/EMsfWqk',
+    dstmods: 'https://steamcommunity.com/workshop/filedetails/?id=1783032105',
+    steam: 'https://steamcommunity.com/id/AthenaUS',
+    switch: 'SW-8136-7007-4521',
+    web: 'https://parthenon.app',
+  } as Record<string, string>,
+};
+
+/** Every `!command` the bot responds to. */
+const COMMANDS = [
+  ...Object.values(COPY.COMMAND_NAMES),
+  ...Object.values(TEXT.COMMANDS),
+  ...Object.keys(TEXT.INFO),
+];
+
+/** Other bots in chat; their messages are ignored. */
+const IGNORE_LIST = [
+  'commanderroot',
+  'nightbot',
+  'streamelements',
+  'streamlabs',
+];
 
 export const onChat = async (event: EventSubChannelChatMessageEvent) => {
   const { chatterDisplayName, chatterId, chatterName } = event;
@@ -59,7 +82,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
     log({
       type: 'accounts',
-      description: `${chatterName} has claimed ${reward.silver} channel points to ${reward.silver} ${CONFIG.CURRENCY.PLURAL}!`,
+      description: `${chatterName} has claimed ${reward.silver} channel points to ${reward.silver} ${COPY.CURRENCY.PLURAL}!`,
     });
 
     await incTwitchUser(chatterId, 'cash', reward.silver);
@@ -71,34 +94,36 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
     const command = args.shift()?.toLowerCase();
 
     if (!command) return;
-    if (!COMMAND_MAP.includes(command)) return;
+    if (!COMMANDS.includes(command)) return;
 
     // commands that do not expect an argument
 
-    if (command === COPY.POINTS.NAME) {
+    if (command === COPY.COMMAND_NAMES.POINTS) {
       if (!isFeatureEnabled('points')) return;
       return say(
         `${chatterDisplayName} you have ${user.cash} ${getCurrency(user.cash)}`,
       );
     }
 
-    if (infoCommands.includes(command)) {
-      return say(COPY.INFO[command]);
+    const info = TEXT.INFO[command];
+
+    if (info) {
+      return say(info);
     }
 
-    if (command === COPY.LURK.NAME) {
+    if (command === TEXT.COMMANDS.LURK) {
       return say(
         `${chatterDisplayName} has disappeared into the shadows ${EMOTES.LURK.DEFAULT}`,
       );
     }
 
-    if (command === COPY.COMMANDS.NAME) {
+    if (command === TEXT.COMMANDS.COMMANDS) {
       return say(URLS.COMMANDS);
     }
 
     // commands that expect at least one (1) argument
 
-    if (command === COPY.GAMBLE.NAME) {
+    if (command === COPY.COMMAND_NAMES.GAMBLE) {
       return onGamble(user, args);
     }
 
@@ -108,7 +133,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
     if (!recipientName) return;
 
-    if (command === COPY.HUG.NAME) {
+    if (command === TEXT.COMMANDS.HUG) {
       return say(
         `${EMOTES.HUG.LEFT} ${chatterDisplayName} hugs ${recipientName} ${EMOTES.HUG.RIGHT}`,
       );
@@ -128,11 +153,11 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
     if (!recipient) return;
 
-    if (command === COPY.GIVE.NAME) {
+    if (command === COPY.COMMAND_NAMES.GIVE) {
       return onGive(user, recipient, value);
     }
 
-    if (command === COPY.BONUS.NAME) {
+    if (command === COPY.COMMAND_NAMES.BONUS) {
       if (chatterId !== event.broadcasterId) return;
       return onBonus(recipient, value);
     }

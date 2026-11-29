@@ -51,6 +51,11 @@ import {
   reply,
 } from '../helpers';
 
+const TEXT = {
+  NAME: 'explore',
+  DESCRIPTION: 'Explore the wild and find some Pokemon!',
+};
+
 const renderEmbedHeader = (
   title: string,
   authorIcon: string,
@@ -68,13 +73,13 @@ const renderEmbedHeader = (
 
 export const Explore = {
   data: new SlashCommandBuilder()
-    .setName(COPY.EXPLORE.NAME)
-    .setDescription(COPY.EXPLORE.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   feature: 'explore' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
     if (hasEncounter(interaction.user.id)) {
       reply({
-        content: 'There is currently a Pokémon in front of you!',
+        content: COPY.ENCOUNTER_ACTIVE,
         ephemeral: true,
         interaction: interaction,
       });
@@ -180,7 +185,7 @@ export const Explore = {
       logger.error(
         {
           err: error,
-          command: COPY.EXPLORE.NAME,
+          command: TEXT.NAME,
           discordId: interaction.user.id,
         },
         'Failed to reply to command',
@@ -188,7 +193,7 @@ export const Explore = {
     }
   },
   getName: (): string => {
-    return COPY.EXPLORE.NAME;
+    return TEXT.NAME;
   },
   onUseClick: async (
     interaction: ButtonInteraction,

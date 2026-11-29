@@ -4,7 +4,7 @@ import { CONFIG } from '@/constants';
 import { logger } from '@/lib/logger';
 import { setDiscordUser } from '@/services/user';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
 const SUBSCRIBER_ROLE_IDS = [
   CONFIG.ROLES.SUBSCRIBER.DISCORD,
@@ -19,7 +19,7 @@ const logMemberChange = (member: GuildMember, description: string) =>
     type: 'members',
     description,
     thumbnail: member.displayAvatarURL() || undefined,
-    footer: `Discord User ID: ${member.id}`,
+    footer: discordUserFooter(member.id),
   });
 
 /**

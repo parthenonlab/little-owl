@@ -14,7 +14,7 @@ import { logger } from '@/lib/logger';
 import { getStreamAlertCooldown, setStreamAlertCooldown } from '@/state/alerts';
 import { isFeatureEnabled } from '@/state/settings';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
 const STREAM_ALERT_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 
@@ -46,7 +46,7 @@ const addLiveRole = (member: GuildMember, liveRole?: Role) => {
       log({
         type: 'members',
         description: `${member.user.username} aka ${member.displayName} has started streaming.`,
-        footer: `Discord User ID: ${member.id}`,
+        footer: discordUserFooter(member.id),
       }),
     )
     .catch(logError);

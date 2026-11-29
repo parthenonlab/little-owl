@@ -1,14 +1,18 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 
-import { COPY } from '@/constants';
 import { sleepTime } from '@/lib/config';
 
 import { reply } from '../helpers';
 
+const TEXT = {
+  NAME: 'sleep',
+  DESCRIPTION: 'Sleep time for Little Owl',
+};
+
 export const Sleep = {
   data: new SlashCommandBuilder()
-    .setName(COPY.SLEEP.NAME)
-    .setDescription(COPY.SLEEP.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
   execute: async (interaction: ChatInputCommandInteraction) => {
     reply({
       content: '🦉 Little Owl: Good night!',
@@ -19,6 +23,6 @@ export const Sleep = {
     sleepTime();
   },
   getName: (): string => {
-    return COPY.SLEEP.NAME;
+    return TEXT.NAME;
   },
 };

@@ -42,14 +42,14 @@ export const resetChatCount = () => {
 /**
  * Return the position of the next chat reminder in the rotation.
  *
- * @returns The index into `COPY.TWITCH_REMINDERS`.
+ * @returns The index into `TWITCH_REMINDERS`.
  */
 export const getReminderIndex = () => reminderIndex;
 
 /**
  * Set the position of the next chat reminder in the rotation.
  *
- * @param index - The index into `COPY.TWITCH_REMINDERS`.
+ * @param index - The index into `TWITCH_REMINDERS`.
  */
 export const setReminderIndex = (index: number) => {
   reminderIndex = index;
