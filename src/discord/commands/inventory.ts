@@ -148,6 +148,15 @@ export const Inventory = {
 
     const totalPrice = getUpgradePrice(inventory.capacity);
 
+    // An older /inventory message can still show the button after the inventory reached max capacity
+    if (!totalPrice) {
+      await interaction.reply({
+        content: 'Your inventory is already at max capacity.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     if (user.cash < totalPrice) {
       await interaction.reply({
         content: `You don't have enough points to upgrade your inventory.`,
