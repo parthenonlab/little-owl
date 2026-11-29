@@ -6,7 +6,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
+import { COLORS, CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getActivity, updateActivity } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
@@ -95,7 +95,7 @@ export const Claim = {
     lines.push(`\n**TOTAL:** \`${total}\` ${EMOJIS.CURRENCY}`);
 
     const embed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+      .setColor(COLORS.BLUE as ColorResolvable)
       .setTitle(`${interaction.user.displayName} claimed their daily reward!`)
       .setDescription(lines.join('\n'));
 

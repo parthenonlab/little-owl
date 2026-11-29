@@ -22,7 +22,7 @@ import { say } from '@/twitch/helpers/say';
 
 const getStream = helix.streams.getStreamByUserId as jest.Mock;
 const REMINDERS = COPY.TWITCH_REMINDERS;
-const OVERWATCH = CONFIG.TWITCH_GAMES.OVERWATCH;
+const OVERWATCH = CONFIG.TWITCH.GAMES.OVERWATCH;
 
 const firstIndex = (predicate: (game?: string) => boolean) =>
   REMINDERS.findIndex(r => predicate(r.game));

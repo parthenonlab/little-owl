@@ -1,6 +1,6 @@
 import { ColorResolvable, EmbedBuilder } from 'discord.js';
 
-import { CONFIG } from '@/constants';
+import { COLORS, CONFIG } from '@/constants';
 import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
@@ -14,7 +14,7 @@ const sendRestockMessage = async (message: string) => {
   const channel = server.channels.cache.get(CONFIG.CHANNELS.MAIN.OWL);
   if (channel && channel.isTextBased()) {
     const embed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+      .setColor(COLORS.BLUE as ColorResolvable)
       .setDescription(message);
     await channel.send({ embeds: [embed] });
   }

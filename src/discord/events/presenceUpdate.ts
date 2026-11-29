@@ -9,7 +9,7 @@ import {
   Role,
 } from 'discord.js';
 
-import { CONFIG } from '@/constants';
+import { COLORS, CONFIG } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getStreamAlertCooldown, setStreamAlertCooldown } from '@/state/alerts';
 import { isFeatureEnabled } from '@/state/settings';
@@ -80,7 +80,7 @@ const sendStreamAlert = (
   if (!isFeatureEnabled('live_alert')) return;
   if (Date.now() < getStreamAlertCooldown()) return;
 
-  const channel = guild.channels.cache.get(CONFIG.ALERTS.LIVE.ID);
+  const channel = guild.channels.cache.get(CONFIG.CHANNELS.MAIN.LIVE_ALERTS);
   if (!channel?.isTextBased()) return;
 
   let liveMessage = '';
@@ -89,7 +89,7 @@ const sendStreamAlert = (
   if (streamActivity.url) liveMessage += `\n\n${streamActivity.url}`;
 
   const embed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+    .setColor(COLORS.BLUE as ColorResolvable)
     .setAuthor({
       name: member.displayName,
       iconURL: member.displayAvatarURL(),

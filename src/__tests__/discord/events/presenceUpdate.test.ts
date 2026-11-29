@@ -79,7 +79,7 @@ const setup = ({
   const send = jest.fn().mockResolvedValue(undefined);
 
   const channel = fake<TextChannel>({
-    id: CONFIG.ALERTS.LIVE.ID,
+    id: CONFIG.CHANNELS.MAIN.LIVE_ALERTS,
     isTextBased: (() => alertChannel === 'text') as TextChannel['isTextBased'],
     send,
   });

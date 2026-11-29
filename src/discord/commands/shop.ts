@@ -14,7 +14,7 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY } from '@/constants';
+import { COLORS, CONFIG, COPY } from '@/constants';
 import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
 import { PokeballObject } from '@/interfaces/pokemon';
 import { logger } from '@/lib/logger';
@@ -76,7 +76,7 @@ const renderShop = async (
   }
 
   const botEmbed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Shopping...',
       iconURL: avatarUrl,

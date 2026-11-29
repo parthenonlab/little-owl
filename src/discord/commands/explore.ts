@@ -10,7 +10,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { COLORS, COPY, EMOJIS } from '@/constants';
 
 import {
   EXPLORE,
@@ -57,7 +57,7 @@ const renderEmbedHeader = (
   pokemonIcon: string,
 ) => {
   return new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Exploring...',
       iconURL: authorIcon,

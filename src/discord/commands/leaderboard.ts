@@ -6,7 +6,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY } from '@/constants';
+import { COLORS, CONFIG, COPY } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getDiscordLeaderboard } from '@/services/user';
 
@@ -47,7 +47,7 @@ export const Leaderboard = {
 
       const embed = new EmbedBuilder()
         .setTitle('Leaderboard')
-        .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+        .setColor(COLORS.BLUE as ColorResolvable)
         .addFields({ name: description, value: content });
 
       await interaction.reply({ embeds: [embed] });

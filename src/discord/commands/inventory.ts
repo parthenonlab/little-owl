@@ -12,7 +12,7 @@ import {
 
 import { UserDocument } from '@parthenonlab/models';
 
-import { CONFIG, COPY } from '@/constants';
+import { COLORS, COPY } from '@/constants';
 import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
 import { InventoryDocument } from '@/interfaces/inventory';
 import { PokeballObject } from '@/interfaces/pokemon';
@@ -50,7 +50,7 @@ const renderInventory = async (
   const capacityLine = `Total Capacity: \`${inventory.capacity}\` • Available Slots: \`${inventory.capacity - getTotalBalls(inventory.balls)}\``;
 
   const botEmbed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Inventory',
       iconURL: avatarUrl,

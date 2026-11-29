@@ -182,7 +182,7 @@ export const COPY = {
     },
     {
       message: `Want to play Overwatch with Athena? Redeem "Join QP Only" in the channel points to hop in! ${EMOTES.REDEEM.QUICKPLAY}`,
-      game: CONFIG.TWITCH_GAMES.OVERWATCH,
+      game: CONFIG.TWITCH.GAMES.OVERWATCH,
     },
     {
       message:
@@ -190,7 +190,7 @@ export const COPY = {
     },
     {
       message: `Subscribers can redeem "Join QP + Ranked" to queue with Athena in Overwatch competitive! (Rules apply) ${EMOTES.REDEEM.COMPETITIVE}`,
-      game: CONFIG.TWITCH_GAMES.OVERWATCH,
+      game: CONFIG.TWITCH.GAMES.OVERWATCH,
     },
   ] as TwitchReminder[],
 };

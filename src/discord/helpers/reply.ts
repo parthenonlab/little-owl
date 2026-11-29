@@ -1,6 +1,6 @@
 import { ColorResolvable, EmbedBuilder, MessageFlags } from 'discord.js';
 
-import { CONFIG } from '@/constants';
+import { COLORS } from '@/constants';
 import { ReplyProps } from '@/interfaces/bot';
 import { logger } from '@/lib/logger';
 
@@ -18,7 +18,7 @@ export const reply = async ({
 }: ReplyProps) => {
   try {
     const embed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+      .setColor(COLORS.BLUE as ColorResolvable)
       .setDescription(content);
 
     await interaction.reply({

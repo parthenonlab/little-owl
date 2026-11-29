@@ -6,7 +6,7 @@ import {
   User,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { COLORS, COPY, EMOJIS } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getActivity, updateActivity } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
@@ -82,7 +82,7 @@ export const Star = {
     }
 
     const botEmbed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.YELLOW as ColorResolvable)
+      .setColor(COLORS.YELLOW as ColorResolvable)
       .setTitle(
         `${recipient.displayName} got a star from ${interaction.user.displayName}!`,
       )
