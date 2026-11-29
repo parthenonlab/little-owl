@@ -10,7 +10,7 @@ import { CONFIG, COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode, getCurrency } from '@/lib/utils';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 export const Give = {
   data: new SlashCommandBuilder()
@@ -28,13 +28,12 @@ export const Give = {
         .setDescription(COPY.GIVE.OPTION2_DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'give' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
     recipient: User,
   ) => {
-    if (!(await checkFeatureEnabled('GIVE', interaction))) return;
-
     const amount = Number(interaction.options.get('amount')?.value) || 0;
 
     const replies = {

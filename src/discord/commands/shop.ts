@@ -25,12 +25,7 @@ import { incDiscordUser } from '@/services/user';
 import { hasEncounter } from '@/state/encounters';
 import { getShopStock, updateShopStock } from '@/state/shop';
 
-import {
-  checkFeatureEnabled,
-  getInventorySpace,
-  getShopActions,
-  reply,
-} from '../helpers';
+import { getInventorySpace, getShopActions, reply } from '../helpers';
 
 const getNextDailyRestock = (): number => {
   const next = new Date();
@@ -103,12 +98,11 @@ export const Shop = {
   data: new SlashCommandBuilder()
     .setName(COPY.SHOP.NAME)
     .setDescription(COPY.SHOP.DESCRIPTION),
+  feature: 'shop' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('SHOP', interaction))) return;
-
     if (hasEncounter(interaction.user.id)) {
       reply({
         content: 'There is currently a Pokémon in front of you!',

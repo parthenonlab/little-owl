@@ -14,6 +14,7 @@ import { discord, eventsub } from '@/lib/clients';
 import { connectDatabase, sleepTime } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
 import { scheduleTasks } from '@/scheduler';
+import { loadSettings } from '@/state/settings';
 import { loadShopStock } from '@/state/shop';
 import { getTwitchIds } from '@/state/twitch';
 import * as te from '@/twitch/events';
@@ -136,6 +137,7 @@ const init = async () => {
   forwardErrorsToDiscord();
   addCrashListeners();
   await connectDatabase();
+  await loadSettings();
 
   const isTwitchReady = await initTwitch();
 

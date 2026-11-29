@@ -3,15 +3,14 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 import { COPY, EMOJIS } from '@/constants';
 import { weightedRandom } from '@/lib/utils';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 export const CoinFlip = {
   data: new SlashCommandBuilder()
     .setName(COPY.COINFLIP.NAME)
     .setDescription(COPY.COINFLIP.DESCRIPTION),
+  feature: 'coinflip' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('COINFLIP', interaction))) return;
-
     const probability = { Heads: 0.5, Tails: 0.5 };
     const result = weightedRandom(probability);
 

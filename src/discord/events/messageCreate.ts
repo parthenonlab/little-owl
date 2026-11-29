@@ -2,10 +2,11 @@ import { Message } from 'discord.js';
 
 import { CONFIG, EMOJIS } from '@/constants';
 import { discord } from '@/lib/clients';
-import { getENV, isFeatureEnabled } from '@/lib/config';
+import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
 import { truncateAtWord } from '@/lib/utils';
 import { findOrCreateDiscordUser, incDiscordUser } from '@/services/user';
+import { isFeatureEnabled } from '@/state/settings';
 
 import { fixTwitterLinks } from '../helpers';
 
@@ -19,7 +20,7 @@ const MAX_MESSAGE_LENGTH = 2000;
  * @returns True if the message was reposted and deleted.
  */
 const repostFixedTwitterLinks = async (message: Message): Promise<boolean> => {
-  if (!isFeatureEnabled('FIXVX')) return false;
+  if (!isFeatureEnabled('fixvx')) return false;
   if (!message.channel.isSendable()) return false;
 
   const fixed = fixTwitterLinks(message.content);

@@ -8,7 +8,7 @@ import { CONFIG, COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode } from '@/lib/utils';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 export const Bonus = {
   data: new SlashCommandBuilder()
@@ -26,12 +26,11 @@ export const Bonus = {
         .setDescription(COPY.BONUS.OPTION2_DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'bonus' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    if (!(await checkFeatureEnabled('BONUS', interaction))) return;
-
     const amount = Number(interaction.options.get('amount')?.value) || 0;
 
     const replies = {

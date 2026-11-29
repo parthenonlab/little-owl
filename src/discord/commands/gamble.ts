@@ -8,7 +8,7 @@ import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 export const Gamble = {
   data: new SlashCommandBuilder()
@@ -20,12 +20,11 @@ export const Gamble = {
         .setDescription(COPY.GAMBLE.OPTION_DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'gamble' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('GAMBLE', interaction))) return;
-
     const replies = {
       invalidInput: 'Enter a specific amount, "all", or "half".',
       invalidNegative: `You should gamble at least 1 ${CONFIG.CURRENCY.SINGLE}.`,

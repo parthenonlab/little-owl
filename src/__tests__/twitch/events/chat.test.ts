@@ -11,6 +11,9 @@ jest.mock('@/twitch/commands', () => ({
   onGive: jest.fn(),
 }));
 jest.mock('@/twitch/helpers/say', () => ({ say: jest.fn() }));
+jest.mock('@/services/settings', () => ({
+  setFeature: jest.fn(() => Promise.resolve({})),
+}));
 
 import { EventSubChannelChatMessageEvent } from '@twurple/eventsub-base';
 
@@ -24,6 +27,7 @@ import {
   setTwitchUser,
 } from '@/services/user';
 
+import { resetSettings, setFeatureEnabled } from '@/state/settings';
 import { getChatCount, resetTwitchState, setTwitchIds } from '@/state/twitch';
 import { onBonus, onGamble, onGive } from '@/twitch/commands';
 import { onChat } from '@/twitch/events/chat';
@@ -54,6 +58,7 @@ const makeEvent = (
 describe('onChat', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetSettings();
     resetTwitchState();
     setTwitchIds(IDS);
     (findOrCreateTwitchUser as jest.Mock).mockResolvedValue(USER);
@@ -107,11 +112,20 @@ describe('onChat', () => {
   });
 
   it('replies to !points with the balance', async () => {
+    await setFeatureEnabled('points', true);
+
     await onChat(makeEvent({ messageText: '!points' }));
 
     expect(say).toHaveBeenCalledWith(
       expect.stringContaining('OwlFan you have 50'),
     );
+  });
+
+  it('ignores !points when the feature is off', async () => {
+    await onChat(makeEvent({ messageText: '!points' }));
+
+    expect(say).not.toHaveBeenCalled();
+    expect(getChatCount()).toBe(0);
   });
 
   it('replies to !lurk without the unsupported /me prefix', async () => {

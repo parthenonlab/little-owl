@@ -1,4 +1,4 @@
-import { CommandInteraction } from 'discord.js';
+import { RepliableInteraction } from 'discord.js';
 
 export interface TwitchIds {
   botId: string;
@@ -36,5 +36,5 @@ export type ErrorLogProps = BaseLogProps;
 export interface ReplyProps {
   content: string;
   ephemeral?: boolean;
-  interaction: CommandInteraction;
+  interaction: RepliableInteraction;
 }

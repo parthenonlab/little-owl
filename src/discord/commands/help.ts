@@ -9,15 +9,12 @@ import {
 import { COPY, URLS } from '@/constants';
 import { logger } from '@/lib/logger';
 
-import { checkFeatureEnabled } from '../helpers';
-
 export const Help = {
   data: new SlashCommandBuilder()
     .setName(COPY.HELP.NAME)
     .setDescription(COPY.HELP.DESCRIPTION),
+  feature: 'help' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('HELP', interaction))) return;
-
     const row = new ActionRowBuilder<ButtonBuilder>()
       .addComponents(
         new ButtonBuilder()

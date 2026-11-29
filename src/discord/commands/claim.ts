@@ -11,7 +11,7 @@ import { logger } from '@/lib/logger';
 import { getActivity, updateActivity } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 const CLAIM_AMOUNTS = {
   BASE: 250,
@@ -39,12 +39,11 @@ export const Claim = {
   data: new SlashCommandBuilder()
     .setName(COPY.CLAIM.NAME)
     .setDescription(COPY.CLAIM.DESCRIPTION),
+  feature: 'claim' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     member: GuildMember,
   ) => {
-    if (!(await checkFeatureEnabled('CLAIM', interaction))) return;
-
     const claimActivity = await getActivity(interaction.user.id, 'claim');
     const now = new Date();
     const lastUsed = claimActivity?.last_used;

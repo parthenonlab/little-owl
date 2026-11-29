@@ -7,35 +7,26 @@ import {
 } from 'discord.js';
 
 import { COPY, EMOJIS, URLS } from '@/constants';
-import { isFeatureEnabled } from '@/lib/config';
 import { logger } from '@/lib/logger';
-
-import { checkFeatureEnabled } from '../helpers';
 
 export const Pokedex = {
   data: new SlashCommandBuilder()
     .setName(COPY.POKEDEX.NAME)
     .setDescription(COPY.POKEDEX.DESCRIPTION),
+  feature: 'pokedex' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('POKEDEX', interaction))) return;
-
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setEmoji(EMOJIS.POKEMON.POKEBALL)
         .setLabel('Pokédex')
         .setStyle(ButtonStyle.Link)
         .setURL(URLS.POKEDEX),
+      new ButtonBuilder()
+        .setEmoji(EMOJIS.POKEMON.POKEBALL)
+        .setLabel('PC Box')
+        .setStyle(ButtonStyle.Link)
+        .setURL(URLS.PCBOX),
     );
-
-    if (isFeatureEnabled('PCBOX')) {
-      row.addComponents(
-        new ButtonBuilder()
-          .setEmoji(EMOJIS.POKEMON.POKEBALL)
-          .setLabel('PC Box')
-          .setStyle(ButtonStyle.Link)
-          .setURL(URLS.PCBOX),
-      );
-    }
 
     try {
       await interaction.reply({ components: [row] });

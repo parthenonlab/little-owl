@@ -1,9 +1,9 @@
 import { UserDocument } from '@parthenonlab/models';
 
 import { CONFIG } from '@/constants';
-import { isFeatureEnabled } from '@/lib/config';
 import { getCurrency } from '@/lib/utils';
 import { incTwitchUser } from '@/services/user';
+import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
 
@@ -12,7 +12,7 @@ export const onGive = async (
   recipient: UserDocument,
   value: number,
 ) => {
-  if (!isFeatureEnabled('GIVE')) return;
+  if (!isFeatureEnabled('give')) return;
 
   const replies = {
     noPoints: `${user.twitch_username} you have no ${CONFIG.CURRENCY.SINGLE} to give.`,

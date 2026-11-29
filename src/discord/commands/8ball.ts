@@ -6,7 +6,7 @@ import {
 
 import { COPY } from '@/constants';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 export const EightBall = {
   data: new SlashCommandBuilder()
@@ -18,9 +18,8 @@ export const EightBall = {
         .setDescription(COPY.EIGHTBALL.OPTION_DESCRIPTION)
         .setRequired(true),
     ),
+  feature: '8ball' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('8BALL', interaction))) return;
-
     const randomNum = Math.floor(
       Math.random() * COPY.EIGHTBALL.RESPONSES.length,
     );

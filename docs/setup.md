@@ -51,9 +51,9 @@ Discord channel and role IDs are not environment variables. They are hardcoded i
 
 ### Feature Flags
 
-Each feature is enabled only when its variable is set to `true`:
+Features are stored in the `settings` collection, not in `.env`. Each database (production and staging) has its own settings.
 
-`FEATURE_BONUS`, `FEATURE_CLAIM`, `FEATURE_COINFLIP`, `FEATURE_EXPLORE`, `FEATURE_FIXVX`, `FEATURE_GAMBLE`, `FEATURE_GIVE`, `FEATURE_HELP`, `FEATURE_INVENTORY`, `FEATURE_LEADERBOARD`, `FEATURE_LINK`, `FEATURE_PCBOX`, `FEATURE_POINTS`, `FEATURE_POKEDEX`, `FEATURE_PROFILE`, `FEATURE_SHOP`, `FEATURE_SLEEP`, `FEATURE_STAR`
+The first time the bot starts against a database without settings, it creates them: each feature is on if its `FEATURE_{NAME}=true` variable is set (e.g. `FEATURE_GAMBLE`, `FEATURE_8BALL`), and `live_alert` starts on. After that, the `FEATURE_*` variables are ignored. A feature missing from the stored settings is off.
 
 ## First Run
 

@@ -44,7 +44,6 @@ import {
 } from '@/state/encounters';
 
 import {
-  checkFeatureEnabled,
   getActiveSpawn,
   getExploreActions,
   getPCBoxCapacity,
@@ -70,9 +69,8 @@ export const Explore = {
   data: new SlashCommandBuilder()
     .setName(COPY.EXPLORE.NAME)
     .setDescription(COPY.EXPLORE.DESCRIPTION),
+  feature: 'explore' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('EXPLORE', interaction))) return;
-
     if (hasEncounter(interaction.user.id)) {
       reply({
         content: 'There is currently a Pokémon in front of you!',

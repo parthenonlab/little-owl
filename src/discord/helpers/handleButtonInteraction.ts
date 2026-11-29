@@ -5,8 +5,11 @@ import { findOrCreateDiscordUser } from '@/services/user';
 
 import * as dc from '../commands';
 
+import { checkFeatureEnabled } from './checkFeatureEnabled';
+
 /**
  * Route a button interaction to the appropriate command handler.
+ * Buttons stay on messages sent before a feature was turned off, so each route checks its feature again.
  *
  * @param interaction - The button interaction to handle.
  */
@@ -21,6 +24,7 @@ export const handleButtonInteraction = async (
 
   // command: explore
   if (command === dc.Explore.getName()) {
+    if (!(await checkFeatureEnabled(dc.Explore.feature, interaction))) return;
     if (option === 'run') return dc.Explore.onRunClick(interaction);
 
     const pokeball = POKEBALLS.find(ball => ball.type === option)!;
@@ -29,12 +33,14 @@ export const handleButtonInteraction = async (
 
   // command: shop
   else if (command === dc.Shop.getName()) {
+    if (!(await checkFeatureEnabled(dc.Shop.feature, interaction))) return;
     const pokeball = POKEBALLS.find(ball => ball.type === option);
     return dc.Shop.onBuyClick(interaction, pokeball!);
   }
 
   // command: inventory
   else if (command === dc.Inventory.getName()) {
+    if (!(await checkFeatureEnabled(dc.Inventory.feature, interaction))) return;
     const user = await findOrCreateDiscordUser(interaction.user);
     if (user) await dc.Inventory.onUpgradeClick(interaction, user);
   }

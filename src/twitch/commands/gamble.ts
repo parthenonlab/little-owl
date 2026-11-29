@@ -1,16 +1,16 @@
 import { UserDocument } from '@parthenonlab/models';
 
 import { CONFIG, EMOTES } from '@/constants';
-import { isFeatureEnabled } from '@/lib/config';
 import { getCurrency, isNumber, weightedRandom } from '@/lib/utils';
 import { updateActivity } from '@/services/activity';
 import { updateGambleStats } from '@/services/stats';
 import { incTwitchUser } from '@/services/user';
+import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
 
 export const onGamble = async (user: UserDocument, args: string[]) => {
-  if (!isFeatureEnabled('GAMBLE')) return;
+  if (!isFeatureEnabled('gamble')) return;
 
   const replies = {
     lostAll: `${user.twitch_username} lost all of their ${CONFIG.CURRENCY.PLURAL}. ${EMOTES.GAMBLE.LOST}`,

@@ -26,12 +26,7 @@ import {
 
 import { incDiscordUser } from '@/services/user';
 
-import {
-  checkFeatureEnabled,
-  getTotalBalls,
-  getUpgradePrice,
-  reply,
-} from '../helpers';
+import { getTotalBalls, getUpgradePrice, reply } from '../helpers';
 
 const renderInventory = async (
   user: UserDocument,
@@ -76,12 +71,11 @@ export const Inventory = {
   data: new SlashCommandBuilder()
     .setName(COPY.INVENTORY.NAME)
     .setDescription(COPY.INVENTORY.DESCRIPTION),
+  feature: 'inventory' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('INVENTORY', interaction))) return;
-
     const inventory = await findOrCreateInventory(interaction.user.id);
 
     if (!inventory) {

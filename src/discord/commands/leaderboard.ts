@@ -10,15 +10,12 @@ import { CONFIG, COPY } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getDiscordLeaderboard } from '@/services/user';
 
-import { checkFeatureEnabled } from '../helpers';
-
 export const Leaderboard = {
   data: new SlashCommandBuilder()
     .setName(COPY.LEADERBOARD.NAME)
     .setDescription(COPY.LEADERBOARD.DESCRIPTION),
+  feature: 'leaderboard' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('LEADERBOARD', interaction))) return;
-
     try {
       const leaderboardUsers = await getDiscordLeaderboard('cash', 5);
 

@@ -11,7 +11,7 @@ import { logger } from '@/lib/logger';
 import { getActivity, updateActivity } from '@/services/activity';
 import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply } from '../helpers';
 
 export const Star = {
   data: new SlashCommandBuilder()
@@ -23,12 +23,11 @@ export const Star = {
         .setDescription(COPY.STAR.OPTION_DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'star' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    if (!(await checkFeatureEnabled('STAR', interaction))) return;
-
     const replies = {
       error: 'Something went wrong. Please try again later.',
       invalidMax: `You can only give one star per day. ${EMOJIS.STAR.INVALID}`,

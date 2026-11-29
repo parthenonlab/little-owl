@@ -10,7 +10,7 @@ import { UserDocument } from '@parthenonlab/models';
 import { COPY } from '@/constants';
 import { deleteUser, getUser, setDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, log, reply } from '../helpers';
+import { log, reply } from '../helpers';
 
 export const AccountLink = {
   data: new SlashCommandBuilder()
@@ -22,12 +22,11 @@ export const AccountLink = {
         .setDescription(COPY.LINK.OPTION_DESCRIPTION)
         .setRequired(true),
     ),
+  feature: 'link' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('LINK', interaction))) return;
-
     const code = interaction.options.get('code')?.value;
 
     if (user.twitch_id) {

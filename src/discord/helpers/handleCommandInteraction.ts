@@ -8,10 +8,14 @@ import { findOrCreateDiscordUser } from '@/services/user';
 
 import * as dc from '../commands';
 
+import { checkFeatureEnabled } from './checkFeatureEnabled';
 import { reply } from './reply';
+
+const COMMANDS = Object.values(dc);
 
 /**
  * Route a slash command interaction to the appropriate command handler.
+ * Checks the command's feature first, so a disabled command never looks up or creates users.
  *
  * @param interaction - The slash command interaction to handle.
  */
@@ -19,6 +23,14 @@ export const handleCommandInteraction = async (
   interaction: ChatInputCommandInteraction,
 ) => {
   if (interaction.user.bot) return;
+
+  const command = COMMANDS.find(
+    cmd => cmd.getName() === interaction.commandName,
+  );
+
+  if (command && 'feature' in command) {
+    if (!(await checkFeatureEnabled(command.feature, interaction))) return;
+  }
 
   const replyNoBot = () => {
     reply({

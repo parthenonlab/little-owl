@@ -1,7 +1,6 @@
 export const CONFIG = {
   ALERTS: {
     LIVE: {
-      ENABLED: true,
       ID: '901898913047511071',
     },
   },
@@ -48,11 +47,9 @@ export const CONFIG = {
   },
   ROLES: {
     DEFAULT: {
-      ENABLED: true,
       ID: '299308298467803136',
     },
     LIVE: {
-      ENABLED: true,
       ID: '684850466559098962',
     },
     SUBSCRIBER: {

@@ -12,6 +12,7 @@ import {
 import { CONFIG } from '@/constants';
 import { logger } from '@/lib/logger';
 import { getStreamAlertCooldown, setStreamAlertCooldown } from '@/state/alerts';
+import { isFeatureEnabled } from '@/state/settings';
 
 import { log } from '../helpers';
 
@@ -25,10 +26,9 @@ const getStreamActivity = (presence: Presence | null) =>
     activity => activity.type === ActivityType.Streaming,
   );
 
+/** Finds nothing when `CONFIG.ROLES.LIVE.ID` is empty, which turns the live role off. */
 const findLiveRole = (guild: Guild) =>
-  guild.roles.cache.find(
-    role => CONFIG.ROLES.LIVE.ENABLED && role.id === CONFIG.ROLES.LIVE.ID,
-  );
+  guild.roles.cache.find(role => role.id === CONFIG.ROLES.LIVE.ID);
 
 /**
  * Add the live role to a member who doesn't have it yet, and log it.
@@ -77,7 +77,7 @@ const sendStreamAlert = (
   member: GuildMember,
   streamActivity: Activity,
 ) => {
-  if (!CONFIG.ALERTS.LIVE.ENABLED) return;
+  if (!isFeatureEnabled('live_alert')) return;
   if (Date.now() < getStreamAlertCooldown()) return;
 
   const channel = guild.channels.cache.get(CONFIG.ALERTS.LIVE.ID);

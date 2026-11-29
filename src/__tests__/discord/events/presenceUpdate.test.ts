@@ -1,5 +1,8 @@
 jest.mock('@/discord/helpers', () => ({ log: jest.fn() }));
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
+jest.mock('@/services/settings', () => ({
+  setFeature: jest.fn(() => Promise.resolve({})),
+}));
 
 import {
   Activity,
@@ -24,6 +27,7 @@ import {
   resetAlerts,
   setStreamAlertCooldown,
 } from '@/state/alerts';
+import { resetSettings, setFeatureEnabled } from '@/state/settings';
 
 import { fake } from '../../fixtures';
 
@@ -124,9 +128,11 @@ const setup = ({
 };
 
 describe('onPresenceUpdate', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
     resetAlerts();
+    resetSettings();
+    await setFeatureEnabled('live_alert', true);
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
   });
 
@@ -301,6 +307,15 @@ describe('onPresenceUpdate', () => {
         activities: [streaming()],
         oldActivities: [streaming()],
       });
+
+      await run(ctx);
+
+      expect(ctx.send).not.toHaveBeenCalled();
+    });
+
+    it('does not announce when live_alert is off', async () => {
+      await setFeatureEnabled('live_alert', false);
+      const ctx = setup({ memberId: OWNER_ID, activities: [streaming()] });
 
       await run(ctx);
 

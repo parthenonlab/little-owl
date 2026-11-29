@@ -19,6 +19,7 @@ import {
   setTwitchUser,
 } from '@/services/user';
 
+import { isFeatureEnabled } from '@/state/settings';
 import { getTwitchIds, incChatCount } from '@/state/twitch';
 
 import { onBonus, onGamble, onGive } from '../commands';
@@ -84,6 +85,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
     // commands that do not expect an argument
 
     if (command === COPY.POINTS.NAME) {
+      if (!isFeatureEnabled('points')) return;
       return say(
         `${chatterDisplayName} you have ${user.cash} ${getCurrency(user.cash)}`,
       );

@@ -6,7 +6,8 @@ import { logger } from '@/lib/logger';
 import { log } from '../helpers';
 
 export const onGuildMemberAdd = async (member: GuildMember) => {
-  if (!CONFIG.ROLES.DEFAULT.ENABLED || !CONFIG.ROLES.DEFAULT.ID) return;
+  // An empty role ID turns the welcome role off
+  if (!CONFIG.ROLES.DEFAULT.ID) return;
 
   const welcomeRole = member.guild?.roles.cache.find(
     role => role.id === CONFIG.ROLES.DEFAULT.ID,

@@ -15,7 +15,7 @@ import { logger } from '@/lib/logger';
 import { formatNumberToString, parseHexToRGB } from '@/lib/utils';
 import { getDiscordUserRank, setDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, useBrowser } from '../helpers';
+import { useBrowser } from '../helpers';
 
 /**
  * Render the profile card HTML and screenshot the `#profile` element.
@@ -57,12 +57,11 @@ export const Profile = {
   data: new SlashCommandBuilder()
     .setName(COPY.PROFILE.NAME)
     .setDescription(COPY.PROFILE.DESCRIPTION),
+  feature: 'profile' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     user: UserDocument,
   ) => {
-    if (!(await checkFeatureEnabled('PROFILE', interaction))) return;
-
     await interaction.deferReply();
 
     const member = await interaction.guild?.members.fetch(interaction.user.id);
