@@ -1,33 +1,36 @@
 import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
-import { log } from '@/discord/helpers/log';
-import { LogCode } from '@/enums/logs';
-import { ShopDocument, ShopState } from '@/interfaces/shop';
+import { ShopState } from '@/interfaces/shop';
+import { logger } from '@/lib/logger';
 import { ShopModel } from '@/models/shop';
 
-export const findOrCreateShop = async (): Promise<ShopDocument | null> => {
+/**
+ * Get the shop stock, creating it with the defaults if missing.
+ *
+ * @returns The stock, or null on error.
+ */
+export const findOrCreateShop = async (): Promise<ShopState | null> => {
   try {
     return await ShopModel.findOneAndUpdate(
       {},
       { $setOnInsert: DEFAULT_SHOP_STATE },
-      { returnDocument: 'after', upsert: true },
-    );
+      { returnDocument: 'after', projection: { _id: 0 }, upsert: true },
+    ).lean<ShopState>();
   } catch (error) {
-    log({ type: LogCode.Error, description: JSON.stringify(error) });
+    logger.error({ err: error }, 'Failed to find or create shop');
     return null;
   }
 };
 
-export const updateShopStock = async (
-  stock: Partial<ShopState>,
-): Promise<ShopDocument | null> => {
+/**
+ * Set the given stock fields in the database. Failures are logged, not thrown:
+ * the stock in memory is correct, and the next save of that ball type corrects the database.
+ *
+ * @param stock - The stock fields to set.
+ */
+export const setShopStock = async (stock: Partial<ShopState>) => {
   try {
-    return await ShopModel.findOneAndUpdate(
-      {},
-      { $set: stock },
-      { returnDocument: 'after' },
-    );
+    await ShopModel.updateOne({}, { $set: stock });
   } catch (error) {
-    log({ type: LogCode.Error, description: JSON.stringify(error) });
-    return null;
+    logger.error({ err: error, stock }, 'Failed to set shop stock');
   }
 };

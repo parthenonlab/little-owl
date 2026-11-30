@@ -13,11 +13,11 @@ describe('getCurrency', () => {
     expect(getCurrency(1)).toBe('silver coin');
   });
 
-  it('returns the singular form for 0', () => {
-    expect(getCurrency(0)).toBe('silver coin');
+  it('returns the plural form for 0', () => {
+    expect(getCurrency(0)).toBe('silver coins');
   });
 
-  it('returns the singular form for negative values', () => {
-    expect(getCurrency(-5)).toBe('silver coin');
+  it('returns the plural form for negative values', () => {
+    expect(getCurrency(-5)).toBe('silver coins');
   });
 });

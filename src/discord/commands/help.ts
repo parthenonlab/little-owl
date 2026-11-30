@@ -6,17 +6,22 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { COPY, URLS } from '@/constants';
-import { LogCode } from '@/enums/logs';
-import { checkFeatureEnabled, log } from '../helpers';
+import { URLS } from '@/constants';
 
+import { sendReply } from '../helpers';
+
+const TEXT = {
+  NAME: 'help',
+  DESCRIPTION: 'Display official links for commands and FAQ',
+};
+
+/** `/help`: link to the commands list and FAQ on Parthenon. */
 export const Help = {
   data: new SlashCommandBuilder()
-    .setName(COPY.HELP.NAME)
-    .setDescription(COPY.HELP.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'help' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('HELP', interaction))) return;
-
     const row = new ActionRowBuilder<ButtonBuilder>()
       .addComponents(
         new ButtonBuilder()
@@ -33,16 +38,7 @@ export const Help = {
           .setURL(URLS.FAQ),
       );
 
-    try {
-      await interaction.reply({ components: [row] });
-    } catch (error) {
-      log({
-        type: LogCode.Error,
-        description: JSON.stringify(error),
-      });
-    }
+    await sendReply(interaction, { components: [row] });
   },
-  getName: (): string => {
-    return COPY.HELP.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

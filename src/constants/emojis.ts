@@ -1,8 +1,9 @@
+/** Discord emojis: custom ones as `<:name:id>`, built-in ones as `:name:`. */
 export const EMOJIS = {
   CURRENCY: '<:silver:1401279198571790346>',
   CURRENCY_TAILS: '<:silver_reverse:1401279283040620606>',
   CUSTOM: {
-    // animated emojis have an extra "a" character before the name
+    /** Animated emojis have an extra "a" before the name. */
     ARRIVE: '<a:athena1Arrive:1251686415603863562>',
     BOT: '<:athena1Bot:1092867248814821466>',
     OWL: '<:owlSub:1213997322586038352>',
@@ -45,6 +46,7 @@ export const EMOJIS = {
   },
 };
 
+/** Twitch chat emotes, by name. */
 export const EMOTES = {
   GAMBLE: {
     LOST: 'TearGlove',
@@ -60,7 +62,6 @@ export const EMOTES = {
   },
   REDEEM: {
     COMPETITIVE: 'GoldPLZ',
-    DEFAULT: 'athena1Cheer',
     QUICKPLAY: 'GivePLZ',
   },
   REMINDER: {

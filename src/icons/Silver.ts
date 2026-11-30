@@ -1,3 +1,10 @@
+/**
+ * Silver coin icon as an inline SVG string, for HTML rendered by Puppeteer.
+ *
+ * @param width - Width in pixels.
+ * @param height - Height in pixels.
+ * @returns The SVG markup.
+ */
 export const SilverIcon = (width: number, height: number) => {
   return `
   <svg width="${width}" height="${height}" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">

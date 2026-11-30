@@ -1,67 +1,104 @@
-import {
-  COMMAND_MAP,
-  CONFIG,
-  COPY,
-  EMOTES,
-  IGNORE_LIST,
-  URLS,
-} from '@/constants';
-
-import { log } from '@/discord/helpers';
-import { LogCode } from '@/enums/logs';
-import { BotState, ObjectProps } from '@/interfaces/bot';
-
-import { twitch } from '@/lib/clients';
-import { getCurrency, isNumber } from '@/lib/utils';
+import { EventSubChannelChatMessageEvent } from '@twurple/eventsub-base';
 
 import {
   findOrCreateTwitchUser,
-  getTwitchUserByName,
-  incTwitchUser,
-} from '@/services/user';
+  getUserByTwitchUsername,
+  incCash,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
+import { COPY, ECONOMY, EMOTES, URLS } from '@/constants';
+import { log } from '@/discord/helpers';
+import { getCurrency, isInteger, parseSubMonths } from '@/lib/utils';
+import { isFeatureEnabled } from '@/state/settings';
+import { getTwitchIds, incChatCount } from '@/state/twitch';
 
 import { onBonus, onGamble, onGive } from '../commands';
+import { say } from '../helpers/say';
 
-const infoCommands = ['bsky', 'discord', 'dstmods', 'steam', 'switch', 'web'];
+import { onCheer } from './cheer';
 
-export const onChat = async (
-  state: BotState,
-  channel: string,
-  userstate: ObjectProps,
-  message: string,
-  self: boolean,
-) => {
-  if (self) return;
-  if (IGNORE_LIST.includes(userstate.username)) return;
+const TEXT = {
+  /** Twitch-only commands. Shared Discord/Twitch command names are in `COPY.COMMAND_NAMES`. */
+  COMMANDS: {
+    COMMANDS: 'commands',
+    HUG: 'hug',
+    LURK: 'lurk',
+  },
+  /** `!name` replies with the link or code. */
+  INFO: {
+    discord: 'https://discord.gg/EMsfWqk',
+    dstmods: 'https://steamcommunity.com/workshop/filedetails/?id=1783032105',
+    steam: 'https://steamcommunity.com/id/AthenaUS',
+    switch: 'SW-8136-7007-4521',
+    twitter: 'https://x.com/AthenaUS',
+    web: URLS.HOME,
+  } as Record<string, string>,
+};
 
-  const user = await findOrCreateTwitchUser(userstate);
-  if (!user) return;
+/** Every `!command` the bot responds to. */
+const COMMANDS = [
+  ...Object.values(COPY.COMMAND_NAMES),
+  ...Object.values(TEXT.COMMANDS),
+  ...Object.keys(TEXT.INFO),
+];
 
-  const redeemId = userstate['custom-reward-id'];
+/** Other bots in chat; their messages are ignored. */
+const IGNORE_LIST = [
+  'commanderroot',
+  'nightbot',
+  'streamelements',
+  'streamlabs',
+];
+
+/**
+ * Handle a Twitch chat message: log cheers, sync sub months from the badge, convert
+ * channel point rewards, run `!commands`, and otherwise count and reward the message.
+ *
+ * @param event - The chat message event.
+ */
+export const onChat = async (event: EventSubChannelChatMessageEvent) => {
+  const { chatterDisplayName, chatterId, chatterName } = event;
+  const message = event.messageText;
+
+  if (chatterId === getTwitchIds().botId) return;
+  if (IGNORE_LIST.includes(chatterName)) return;
+
+  if (event.isCheer) return onCheer(event);
+
+  const user = await findOrCreateTwitchUser({
+    id: chatterId,
+    username: chatterName,
+  });
+
+  const subMonths = parseSubMonths(event.getBadgeInfo('subscriber'));
+
+  // The username is only stored on creation, so save renames for lookups like `!give`
+  const isRenamed = user.twitch?.username !== chatterName;
+  const isMoreMonths = subMonths > (user.twitch?.cumulative_months ?? 0);
+
+  if (isRenamed || isMoreMonths) {
+    await setTwitchAccount(chatterId, {
+      ...(isRenamed && { username: chatterName }),
+      ...(isMoreMonths && { cumulative_months: subMonths }),
+    });
+  }
+
+  const redeemId = event.rewardId;
 
   if (redeemId) {
-    let points = 0;
+    const reward = ECONOMY.CHANNEL_POINTS.find(
+      ({ rewardId }) => rewardId === redeemId,
+    );
 
-    switch (redeemId) {
-      case CONFIG.TWITCH_REWARDS.REDEEM100:
-        points = 100;
-        break;
-      case CONFIG.TWITCH_REWARDS.REDEEM500:
-        points = 500;
-        break;
-      case CONFIG.TWITCH_REWARDS.REDEEM1K:
-        points = 1000;
-        break;
-    }
-
-    if (!points) return;
+    if (!reward) return;
 
     log({
-      type: LogCode.Activity,
-      description: `${userstate.username} has claimed ${points} channel points to ${points} ${CONFIG.CURRENCY.PLURAL}!`,
+      type: 'accounts',
+      description: `${chatterName} has claimed ${reward.silver} channel points to ${reward.silver} ${COPY.CURRENCY.PLURAL}!`,
     });
 
-    await incTwitchUser(userstate['user-id'], 'cash', points);
+    await incCash({ twitch_id: chatterId }, reward.silver);
     return;
   }
 
@@ -70,80 +107,78 @@ export const onChat = async (
     const command = args.shift()?.toLowerCase();
 
     if (!command) return;
-    if (!COMMAND_MAP.includes(command)) return;
+    if (!COMMANDS.includes(command)) return;
 
-    // commands that do not expect an argument
+    // Commands without arguments
 
-    if (command === COPY.POINTS.NAME) {
-      return twitch.say(
-        channel,
-        `${userstate['display-name']} you have ${user.cash} ${getCurrency(
-          user.cash,
-        )}`,
+    if (command === COPY.COMMAND_NAMES.POINTS) {
+      if (!isFeatureEnabled('points')) return;
+      return say(
+        `${chatterDisplayName} you have ${user.cash} ${getCurrency(user.cash)}`,
       );
     }
 
-    if (infoCommands.includes(command)) {
-      return twitch.say(channel, COPY.INFO[command]);
+    const info = TEXT.INFO[command];
+
+    if (info) {
+      return say(info);
     }
 
-    if (command === COPY.LURK.NAME) {
-      return twitch.say(
-        channel,
-        `/me ${userstate['display-name']} has disappeared into the shadows ${EMOTES.LURK.DEFAULT}`,
+    if (command === TEXT.COMMANDS.LURK) {
+      return say(
+        `${chatterDisplayName} has disappeared into the shadows ${EMOTES.LURK.DEFAULT}`,
       );
     }
 
-    if (command === COPY.COMMANDS.NAME) {
-      return twitch.say(channel, URLS.COMMANDS);
+    if (command === TEXT.COMMANDS.COMMANDS) {
+      return say(URLS.COMMANDS);
     }
 
-    // commands that expect at least one (1) argument
+    // Commands with at least one argument
 
-    if (command === COPY.GAMBLE.NAME) {
-      return onGamble(channel, user, args);
+    if (command === COPY.COMMAND_NAMES.GAMBLE) {
+      return onGamble(user, args);
     }
 
-    // commands that expect a recipient in the argument
+    // Commands with a @recipient
 
-    const recipientName = args[0].slice(0, 1) === '@' ? args[0].slice(1) : null;
+    const recipientName = args[0]?.startsWith('@') ? args[0].slice(1) : null;
 
     if (!recipientName) return;
 
-    if (command === COPY.HUG.NAME) {
-      return twitch.say(
-        channel,
-        `${EMOTES.HUG.LEFT} ${userstate['display-name']} hugs ${recipientName} ${EMOTES.HUG.RIGHT}`,
+    if (command === TEXT.COMMANDS.HUG) {
+      return say(
+        `${EMOTES.HUG.LEFT} ${chatterDisplayName} hugs ${recipientName} ${EMOTES.HUG.RIGHT}`,
       );
     }
 
-    // commands that expect a recipient and value in the arguments
+    // Commands with a @recipient and an amount
 
     const amount = args[1];
 
-    if (!isNumber(amount)) return;
+    if (!isInteger(amount)) return;
 
     const value = parseInt(args[1], 10);
 
     if (value < 1) return;
 
-    const recipient = await getTwitchUserByName(recipientName);
+    const recipient = await getUserByTwitchUsername(recipientName);
 
     if (!recipient) return;
 
-    if (command === COPY.GIVE.NAME) {
-      return onGive(channel, user, recipient, value);
+    if (command === COPY.COMMAND_NAMES.GIVE) {
+      return onGive(user, recipient, value);
     }
 
-    if (command === COPY.BONUS.NAME) {
-      if (userstate.username !== channel.slice(1)) return;
-      return onBonus(channel, recipient, value);
+    if (command === COPY.COMMAND_NAMES.BONUS) {
+      if (chatterId !== event.broadcasterId) return;
+      return onBonus(recipient, value);
     }
   }
 
-  // if message is not a command
+  // Not a command: count it toward the next reminder and reward real messages
 
-  state.twitchChatQueue += 1;
+  incChatCount();
 
   const words = message.split(/ +/g);
   const pattern = /[A-Za-z].{2,}/;
@@ -152,5 +187,5 @@ export const onChat = async (
 
   if (!isValid) return;
 
-  await incTwitchUser(userstate['user-id'], 'cash', 1);
+  await incCash({ twitch_id: chatterId }, ECONOMY.CHAT_REWARD.TWITCH);
 };

@@ -1,10 +1,5 @@
+/** Discord channel and role IDs, and Twitch category IDs. */
 export const CONFIG = {
-  ALERTS: {
-    LIVE: {
-      ENABLED: true,
-      ID: '901898913047511071',
-    },
-  },
   CHANNELS: {
     ADMIN: {
       OWL: '1012125638683009144',
@@ -14,45 +9,25 @@ export const CONFIG = {
     MAIN: {
       CASINO: '378726545432248330',
       GENERAL: '282668559765602304',
+      LIVE_ALERTS: '901898913047511071',
       OWL: '763283162792198174',
       PATCH: '1257164989089841263',
       STAGE: '1103567084174200883',
     },
     LOGS: {
-      ACTIVITY: '1012123780132372570',
-      ALERT: '1012124179371405353',
-      DELETED: '1100242605020823603',
-      ERROR: '1100289494202200064',
-      LEAVE: '1012123821580496966',
-      USER: '1022346939502698566',
+      ACCOUNTS: '1022346939502698566',
+      ERRORS: '1100289494202200064',
+      MEMBERS: '1012123780132372570',
+      MESSAGES: '1100242605020823603',
+      MODERATION: '1012123821580496966',
+      TWITCH_NOTIFICATIONS: '1012124179371405353',
     },
-  },
-  COLORS: {
-    BLUE: '#93C7FF',
-    GREEN: '#2ECC71',
-    ORANGE: '#E74C3C',
-    PINK: '#FFBFFA',
-    PURPLE: '#9B59B6',
-    RED: '#E91E63',
-    YELLOW: '#F1C40F',
-    POKEMON: {
-      RED: '#ED533A',
-    },
-  },
-  CURRENCY: {
-    PLURAL: 'silver coins',
-    SINGLE: 'silver coin',
-  },
-  GAMBLE: {
-    WIN_PERCENT: 40,
   },
   ROLES: {
     DEFAULT: {
-      ENABLED: true,
       ID: '299308298467803136',
     },
     LIVE: {
-      ENABLED: true,
       ID: '684850466559098962',
     },
     SUBSCRIBER: {
@@ -63,9 +38,9 @@ export const CONFIG = {
       TWITCH_TIER3: '689247928518443170',
     },
   },
-  TWITCH_REWARDS: {
-    REDEEM100: 'af2d04b1-2cc6-4f09-a555-954ff7e3aadb',
-    REDEEM500: 'a54efdc9-caa9-45ba-9d48-822333d4c30b',
-    REDEEM1K: '270d9a74-dd9d-43c5-861d-f8bd56a78fc6',
+  TWITCH: {
+    GAMES: {
+      OVERWATCH: '515025',
+    },
   },
 };

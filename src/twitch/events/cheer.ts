@@ -1,14 +1,15 @@
-import { log } from '@/discord/helpers';
-import { LogCode } from '@/enums/logs';
-import { ObjectProps } from '@/interfaces/bot';
+import { EventSubChannelChatMessageEvent } from '@twurple/eventsub-base';
 
-export const onCheer = (
-  _channel: string,
-  userstate: ObjectProps,
-  message: string,
-) => {
+import { log } from '@/discord/helpers';
+
+/**
+ * Log a cheer to the Twitch notifications channel.
+ *
+ * @param event - The chat message carrying the bits.
+ */
+export const onCheer = (event: EventSubChannelChatMessageEvent) => {
   log({
-    type: LogCode.Alert,
-    description: `${userstate.username} cheered ${userstate.bits} in the chat!\n\nMessage: ${message}`,
+    type: 'twitchNotifications',
+    description: `${event.chatterName} cheered ${event.bits} in the chat!\n\nMessage: ${event.messageText}`,
   });
 };

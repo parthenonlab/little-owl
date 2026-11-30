@@ -6,37 +6,44 @@ import {
   ChatInputCommandInteraction,
   ColorResolvable,
   EmbedBuilder,
-  MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { UserDocument } from '@parthenonlab/models';
-
-import { CONFIG, COPY } from '@/constants';
-import { POKEBALLS, POKEMON_IMAGE_URLS } from '@/constants/pokemon';
-import { LogCode } from '@/enums/logs';
-
-import { InventoryDocument } from '@/interfaces/inventory';
-import { PokeballObject } from '@/interfaces/pokemon';
-
-import { formatNumberToString } from '@/lib/utils';
-import { getInventory, updateCapacity } from '@/services/inventory';
-import { setDiscordUser } from '@/services/user';
+import {
+  ASSET_URLS,
+  formatNumberToString,
+  getInventorySpace,
+  getInventoryUpgradePrice,
+} from '@parthenonlab/core';
 
 import {
-  checkFeatureEnabled,
-  getTotalBalls,
-  getUpgradePrice,
-  log,
-  reply,
-} from '../helpers';
+  buyInventoryUpgrade,
+  findOrCreateInventory,
+} from '@parthenonlab/services';
+
+import { BallInventory, User } from '@parthenonlab/types';
+
+import { COLORS, COPY, IMAGES } from '@/constants';
+import { POKEBALLS } from '@/constants/pokemon';
+import { PokeballObject } from '@/interfaces/pokemon';
+import { logger } from '@/lib/logger';
+
+import { replyEphemeral, sendReply } from '../helpers';
+
+const TEXT = {
+  NAME: 'inventory',
+  DESCRIPTION: 'Check your inventory',
+  MAX_CAPACITY: 'Your inventory is already at max capacity.',
+  NOT_ENOUGH: `You don't have enough ${COPY.CURRENCY.PLURAL} to upgrade your inventory.`,
+};
 
 const renderInventory = async (
-  user: UserDocument,
-  inventory: InventoryDocument,
+  user: User,
+  /** Not `Inventory` from types: the name is taken by the command below. */
+  inventory: { capacity: number; balls: BallInventory },
   avatarUrl: string,
 ) => {
-  const inventoryIcon = `${POKEMON_IMAGE_URLS.base}/inventory/backpack.png`;
+  const inventoryIcon = `${ASSET_URLS.BASE}/inventory/backpack.png`;
 
   const balls = inventory.balls;
   const ballLines =
@@ -50,10 +57,10 @@ const renderInventory = async (
       .map(ball => `${ball.emoji} ${ball.label}: \`${ball.count}\``)
       .join('\n\n') || 'You currently have no items.';
 
-  const capacityLine = `Total Capacity: \`${inventory.capacity}\` • Available Slots: \`${inventory.capacity - getTotalBalls(inventory.balls)}\``;
+  const capacityLine = `Total Capacity: \`${inventory.capacity}\` • Available Slots: \`${getInventorySpace(inventory)}\``;
 
   const botEmbed = new EmbedBuilder()
-    .setColor(CONFIG.COLORS.POKEMON.RED as ColorResolvable)
+    .setColor(COLORS.POKEMON.RED as ColorResolvable)
     .setAuthor({
       name: 'Inventory',
       iconURL: avatarUrl,
@@ -64,41 +71,29 @@ const renderInventory = async (
     .setThumbnail(inventoryIcon)
     .setFooter({
       text: `CASH BALANCE: ${formatNumberToString(user.cash)}`,
-      iconURL: POKEMON_IMAGE_URLS.base + '/currency/silver.png',
+      iconURL: IMAGES.SILVER,
     });
 
   return botEmbed;
 };
 
+/** `/inventory`: show the user's balls and capacity, with a button to buy one more slot. */
 export const Inventory = {
   data: new SlashCommandBuilder()
-    .setName(COPY.INVENTORY.NAME)
-    .setDescription(COPY.INVENTORY.DESCRIPTION),
-  execute: async (
-    interaction: ChatInputCommandInteraction,
-    user: UserDocument,
-  ) => {
-    if (!(await checkFeatureEnabled('INVENTORY', interaction))) return;
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'inventory' as const,
+  execute: async (interaction: ChatInputCommandInteraction, user: User) => {
+    const inventory = await findOrCreateInventory(interaction.user.id);
 
-    const inventory = await getInventory(interaction.user.id);
-
-    if (!inventory) {
-      reply({
-        content: COPY.ERROR.GENERIC,
-        ephemeral: true,
-        interaction: interaction,
-      });
-      return;
-    }
-
-    const nextUpgrade = getUpgradePrice(inventory.capacity);
+    const nextUpgrade = getInventoryUpgradePrice(inventory.capacity);
 
     let row = null;
 
     if (nextUpgrade > 0) {
       row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-          .setCustomId(`${user.discord_id}:inventory`)
+          .setCustomId(`${interaction.user.id}:inventory`)
           .setLabel(
             `Upgrade (+1 Slot) - Cost: ${formatNumberToString(nextUpgrade)}`,
           )
@@ -112,63 +107,48 @@ export const Inventory = {
       interaction.user.displayAvatarURL(),
     );
 
-    try {
-      await interaction.reply({
-        embeds: [embed],
-        components: row ? [row] : [],
-      });
-    } catch (error) {
-      log({
-        type: LogCode.Error,
-        description: JSON.stringify(error),
-      });
-    }
+    await sendReply(interaction, {
+      embeds: [embed],
+      components: row ? [row] : [],
+    });
   },
-  getName: (): string => {
-    return COPY.INVENTORY.NAME;
-  },
-  onUpgradeClick: async (
-    interaction: ButtonInteraction,
-    user: UserDocument,
-  ) => {
-    const inventory = await getInventory(interaction.user.id);
+  getName: (): string => TEXT.NAME,
+  onUpgradeClick: async (interaction: ButtonInteraction, user: User) => {
+    const inventory = await findOrCreateInventory(interaction.user.id);
 
-    if (!inventory) {
-      await interaction.reply({
-        content: COPY.ERROR.GENERIC,
-        flags: MessageFlags.Ephemeral,
-      });
+    const totalPrice = getInventoryUpgradePrice(inventory.capacity);
+
+    // An older /inventory message can still show the button after the inventory reached max capacity
+    if (!totalPrice) {
+      await replyEphemeral(interaction, TEXT.MAX_CAPACITY);
       return;
     }
-
-    const totalPrice = getUpgradePrice(inventory.capacity);
 
     if (user.cash < totalPrice) {
-      await interaction.reply({
-        content: `You don't have enough points to upgrade your inventory.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      await replyEphemeral(interaction, TEXT.NOT_ENOUGH);
       return;
     }
 
-    const updatedUser = await setDiscordUser(interaction.user.id, {
-      cash: user.cash - totalPrice,
-    });
+    // Fails if another upgrade changed the capacity since it was priced
+    const result = await buyInventoryUpgrade(
+      interaction.user.id,
+      inventory.capacity,
+    );
 
-    const updatedInventory = await updateCapacity(interaction.user.id);
+    if (result.status === 'insufficient_cash') {
+      await replyEphemeral(interaction, TEXT.NOT_ENOUGH);
+      return;
+    }
 
-    if (!updatedUser || !updatedInventory) {
-      await interaction.reply({
-        content: COPY.ERROR.GENERIC,
-        flags: MessageFlags.Ephemeral,
-      });
+    if (result.status !== 'purchased') {
+      await replyEphemeral(interaction, COPY.ERROR.GENERIC);
       return;
     }
 
     try {
       const embed = await renderInventory(
-        updatedUser,
-        updatedInventory,
+        result.user,
+        result.inventory,
         interaction.user.displayAvatarURL(),
       );
 
@@ -179,10 +159,14 @@ export const Inventory = {
         components: [],
       });
     } catch (error) {
-      log({
-        type: LogCode.Error,
-        description: JSON.stringify(error),
-      });
+      logger.error(
+        {
+          err: error,
+          command: TEXT.NAME,
+          discordId: interaction.user.id,
+        },
+        'Failed to update interaction',
+      );
     }
   },
 };

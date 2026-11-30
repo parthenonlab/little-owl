@@ -1,70 +1,32 @@
-type PokeballType = 'pokeball' | 'greatball' | 'ultraball' | 'masterball';
+import {
+  ActiveSpawn,
+  PokeballType,
+  Pokemon,
+  PokemonGender,
+} from '@parthenonlab/types';
 
-export type ActiveSpawn = 'day' | 'night' | 'both';
-
-export type PokemonType =
-  | 'bug'
-  | 'dark'
-  | 'dragon'
-  | 'electric'
-  | 'fairy'
-  | 'fighting'
-  | 'fire'
-  | 'flying'
-  | 'ghost'
-  | 'grass'
-  | 'ground'
-  | 'ice'
-  | 'normal'
-  | 'poison'
-  | 'psychic'
-  | 'rock'
-  | 'steel'
-  | 'water';
+/** The current spawn time, matched against each Pokémon's `activeSpawn` (which can also be `'both'`). */
+export type SpawnTime = Exclude<ActiveSpawn, 'both'>;
 
 export interface PokeballObject {
   type: PokeballType;
   emoji: string;
   label: string;
-  price: number;
   multiplier: number;
 }
 
-export type PokemonRarity =
-  | 'common'
-  | 'uncommon'
-  | 'rare'
-  | 'very rare'
-  | 'legendary'
-  | 'mythical';
-
-export interface PokemonObject {
-  id: number;
-  name: string;
-  slug: string;
-  types: PokemonType[];
-  rarity: PokemonRarity;
-  catchRate: number;
-  genderRatio: {
-    male: number;
-    female: number;
-  } | null;
-  hasFemaleImage: boolean;
-  activeSpawn: ActiveSpawn;
-  variants?: string[];
-}
-
-export interface PokemonExplorePayload {
-  id: number;
-  name: string;
-  rarity: PokemonRarity;
-  catchRate: number;
+/** An active encounter, kept in memory until it's caught, flees, or the user runs. */
+export interface PokemonExplorePayload extends Pick<
+  Pokemon,
+  'id' | 'name' | 'rarity' | 'catchRate' | 'types'
+> {
   attempts: number;
-  types: PokemonType[];
-  gender: string | null;
+  gender: PokemonGender | null;
   variant: string;
   shiny: boolean;
   pokemonImage: string;
   pokemonIcon: string;
   authorIcon: string;
+  /** The encounter's message, set once the reply is sent; deleting it cancels the encounter. */
+  messageId?: string;
 }

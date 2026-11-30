@@ -1,8 +1,9 @@
-import { Routes } from 'discord.js';
-import { REST } from '@discordjs/rest';
+import { REST, Routes } from 'discord.js';
+
+import { getENV } from '@/lib/config';
+import { logger } from '@/lib/logger';
 
 import {
-  AccountLink,
   Bonus,
   Claim,
   CoinFlip,
@@ -16,45 +17,28 @@ import {
   Points,
   Pokedex,
   Profile,
+  Settings,
   Shop,
   Sleep,
   Star,
 } from '../commands';
 
 /**
- * Register all Discord slash commands via the REST API.
+ * Register all Discord slash commands via the REST API, replacing what's registered.
  * Registers production commands to the main guild, stage commands to the admin guild,
- * and global commands application-wide.
+ * and global commands application-wide. Each failure is logged.
+ *
+ * @returns `true` if every registration succeeded.
  */
-export const registerDiscordCommands = (): void => {
-  if (!process.env.DISCORD_TOKEN) {
-    console.error('🦉 Error: Discord Register Command Missing Token.');
-    process.exit(1);
-  }
-
-  if (!process.env.DISCORD_CLIENT_ID) {
-    console.error('🦉 Error: Discord Register Command Missing Client ID.');
-    process.exit(1);
-  }
-
-  if (!process.env.SERVER_ID) {
-    console.error('🦉 Error: Discord Register Command Missing Server ID.');
-    process.exit(1);
-  }
-
-  if (!process.env.ADMIN_SERVER_ID) {
-    console.error(
-      '🦉 Error: Discord Register Command Missing Admin Server ID.',
-    );
-    process.exit(1);
-  }
+export const registerDiscordCommands = async (): Promise<boolean> => {
+  const { ADMIN_SERVER_ID, DISCORD_CLIENT_ID, DISCORD_TOKEN, SERVER_ID } =
+    getENV();
 
   const commands = [];
   const commandsGlobal = [];
   const commandsStage = [];
 
-  // commands ready for production should be added here
-  commands.push(AccountLink.data.toJSON());
+  // Main server commands
   commands.push(Bonus.data.toJSON());
   commands.push(Claim.data.toJSON());
   commands.push(CoinFlip.data.toJSON());
@@ -70,49 +54,48 @@ export const registerDiscordCommands = (): void => {
   commands.push(Shop.data.toJSON());
   commands.push(Star.data.toJSON());
 
-  // commands in development for testing should be added here
+  // Admin server commands (admin-only or in development)
+  commandsStage.push(Settings.data.toJSON());
   commandsStage.push(Sleep.data.toJSON());
 
-  // global commands should be added here
+  // Global commands
   commandsGlobal.push(Help.data.toJSON());
 
-  const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
+  const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN);
 
-  if (commands.length > 0)
-    rest
-      .put(
-        Routes.applicationGuildCommands(
-          process.env.DISCORD_CLIENT_ID,
-          process.env.SERVER_ID,
-        ),
-        { body: commands },
-      )
-      .then(_data =>
-        console.log('🦉 Little Owl: Discord PROD Commands Registered'),
-      )
-      .catch(console.error);
+  // One fixed message per scope, so each line says where its commands went
+  const register = async (
+    scope: 'Main server' | 'Admin server' | 'Global',
+    route: `/${string}`,
+    body: unknown[],
+  ): Promise<boolean> => {
+    try {
+      await rest.put(route, { body });
+      logger.info({ count: body.length }, `${scope} commands registered`);
+      return true;
+    } catch (error) {
+      logger.error({ err: error }, `${scope} command registration failed`);
+      return false;
+    }
+  };
 
-  if (commandsGlobal.length > 0)
-    rest
-      .put(Routes.applicationCommands(process.env.DISCORD_CLIENT_ID), {
-        body: commandsGlobal,
-      })
-      .then(_data =>
-        console.log('🦉 Little Owl: Discord GLOBAL Commands Registered'),
-      )
-      .catch(console.error);
+  const results = await Promise.all([
+    register(
+      'Main server',
+      Routes.applicationGuildCommands(DISCORD_CLIENT_ID, SERVER_ID),
+      commands,
+    ),
+    register(
+      'Admin server',
+      Routes.applicationGuildCommands(DISCORD_CLIENT_ID, ADMIN_SERVER_ID),
+      commandsStage,
+    ),
+    register(
+      'Global',
+      Routes.applicationCommands(DISCORD_CLIENT_ID),
+      commandsGlobal,
+    ),
+  ]);
 
-  if (commandsStage.length > 0)
-    rest
-      .put(
-        Routes.applicationGuildCommands(
-          process.env.DISCORD_CLIENT_ID,
-          process.env.ADMIN_SERVER_ID,
-        ),
-        { body: commandsStage },
-      )
-      .then(_data =>
-        console.log('🦉 Little Owl: Discord STAGE Commands Registered'),
-      )
-      .catch(console.error);
+  return results.every(Boolean);
 };

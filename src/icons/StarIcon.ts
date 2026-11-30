@@ -1,3 +1,10 @@
+/**
+ * Star icon as an inline SVG string, for HTML rendered by Puppeteer.
+ *
+ * @param width - Width in pixels.
+ * @param height - Height in pixels.
+ * @returns The SVG markup.
+ */
 export const StarIcon = (width: number, height: number) => {
   return `
   <svg width="${width}" height="${height}" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">

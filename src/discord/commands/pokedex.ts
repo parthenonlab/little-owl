@@ -6,47 +6,36 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { COPY, EMOJIS, URLS } from '@/constants';
-import { LogCode } from '@/enums/logs';
-import { isFeatureEnabled } from '@/lib/config';
+import { EMOJIS, URLS } from '@/constants';
 
-import { checkFeatureEnabled, log } from '../helpers';
+import { sendReply } from '../helpers';
 
+const TEXT = {
+  NAME: 'pokedex',
+  DESCRIPTION: 'View your Pokédex on Parthenon!',
+};
+
+/** `/pokedex`: link to the user's Pokédex and PC Box on Parthenon. */
 export const Pokedex = {
   data: new SlashCommandBuilder()
-    .setName(COPY.POKEDEX.NAME)
-    .setDescription(COPY.POKEDEX.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'pokedex' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('POKEDEX', interaction))) return;
-
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setEmoji(EMOJIS.POKEMON.POKEBALL)
         .setLabel('Pokédex')
         .setStyle(ButtonStyle.Link)
         .setURL(URLS.POKEDEX),
+      new ButtonBuilder()
+        .setEmoji(EMOJIS.POKEMON.POKEBALL)
+        .setLabel('PC Box')
+        .setStyle(ButtonStyle.Link)
+        .setURL(URLS.PCBOX),
     );
 
-    if (isFeatureEnabled('PCBOX')) {
-      row.addComponents(
-        new ButtonBuilder()
-          .setEmoji(EMOJIS.POKEMON.POKEBALL)
-          .setLabel('PC Box')
-          .setStyle(ButtonStyle.Link)
-          .setURL(URLS.PCBOX),
-      );
-    }
-
-    try {
-      await interaction.reply({ components: [row] });
-    } catch (error) {
-      log({
-        type: LogCode.Error,
-        description: JSON.stringify(error),
-      });
-    }
+    await sendReply(interaction, { components: [row] });
   },
-  getName: (): string => {
-    return COPY.POKEDEX.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

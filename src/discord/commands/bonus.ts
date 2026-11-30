@@ -4,69 +4,70 @@ import {
   User,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
+import { incCash } from '@parthenonlab/services';
+
+import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode } from '@/lib/utils';
-import { incDiscordUser } from '@/services/user';
 
-import { checkFeatureEnabled, reply } from '../helpers';
+import { reply, replyEphemeral } from '../helpers';
 
+const TEXT = {
+  DESCRIPTION: `[Admin] Bonus reward ${COPY.CURRENCY.PLURAL} to a user`,
+  OPTIONS: {
+    USER: { NAME: 'user', DESCRIPTION: '[Admin] Enter recipient username' },
+    AMOUNT: {
+      NAME: 'amount',
+      DESCRIPTION: '[Admin] Enter a specific amount to give',
+    },
+  },
+  ADMIN_ONLY: 'This is an admin-only command.',
+  TOO_LOW: `You should reward at least 1 ${COPY.CURRENCY.SINGLE}.`,
+  SUCCESS: (name: string, amount: number) =>
+    `${name} has received ${formatNumberToCode(amount)} ${EMOJIS.CURRENCY}`,
+};
+
+/** `/bonus`: award silver to a member without taking it from anyone. Server owner only. */
 export const Bonus = {
   data: new SlashCommandBuilder()
-    .setName(COPY.BONUS.NAME)
-    .setDescription(COPY.BONUS.DESCRIPTION)
+    .setName(COPY.COMMAND_NAMES.BONUS)
+    .setDescription(TEXT.DESCRIPTION)
     .addUserOption(option =>
       option
-        .setName(COPY.BONUS.OPTION1_NAME)
-        .setDescription(COPY.BONUS.OPTION1_DESCRIPTION)
+        .setName(TEXT.OPTIONS.USER.NAME)
+        .setDescription(TEXT.OPTIONS.USER.DESCRIPTION)
         .setRequired(true),
     )
-    .addNumberOption(option =>
+    .addIntegerOption(option =>
       option
-        .setName(COPY.BONUS.OPTION2_NAME)
-        .setDescription(COPY.BONUS.OPTION2_DESCRIPTION)
+        .setName(TEXT.OPTIONS.AMOUNT.NAME)
+        .setDescription(TEXT.OPTIONS.AMOUNT.DESCRIPTION)
+        .setMinValue(1)
         .setRequired(true),
     ),
+  feature: 'bonus' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    if (!(await checkFeatureEnabled('BONUS', interaction))) return;
-
-    const amount = Number(interaction.options.get('amount')?.value) || 0;
-
-    const replies = {
-      invalidAdmin: 'This is an admin-only command.',
-      invalidNegative: `You should reward at least 1 ${CONFIG.CURRENCY.SINGLE}.`,
-      success: `${recipient.displayName} has received ${formatNumberToCode(amount)} ${EMOJIS.CURRENCY}`,
-    };
+    const amount =
+      Number(interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value) || 0;
 
     if (interaction.user.id !== interaction.guild?.ownerId) {
-      reply({
-        content: replies.invalidAdmin,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.ADMIN_ONLY);
       return;
     }
 
     if (amount < 1) {
-      reply({
-        content: replies.invalidNegative,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.TOO_LOW);
       return;
     }
 
-    await incDiscordUser(recipient.id, 'cash', amount);
+    await incCash({ discord_id: recipient.id }, amount);
 
-    reply({
-      content: replies.success,
-
-      interaction: interaction,
+    await reply({
+      content: TEXT.SUCCESS(recipient.displayName, amount),
+      interaction,
     });
   },
-  getName: (): string => {
-    return COPY.BONUS.NAME;
-  },
+  getName: (): string => COPY.COMMAND_NAMES.BONUS,
 };

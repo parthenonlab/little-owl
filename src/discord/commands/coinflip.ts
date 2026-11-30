@@ -1,29 +1,32 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
 
-import { COPY, EMOJIS } from '@/constants';
+import { EMOJIS } from '@/constants';
 import { weightedRandom } from '@/lib/utils';
-import { checkFeatureEnabled, reply } from '../helpers';
 
+import { reply } from '../helpers';
+
+const TEXT = {
+  NAME: 'coinflip',
+  DESCRIPTION: 'Flip a coin!',
+};
+
+/** `/coinflip`: flip a coin, heads or tails. */
 export const CoinFlip = {
   data: new SlashCommandBuilder()
-    .setName(COPY.COINFLIP.NAME)
-    .setDescription(COPY.COINFLIP.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'coinflip' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('COINFLIP', interaction))) return;
-
     const probability = { Heads: 0.5, Tails: 0.5 };
     const result = weightedRandom(probability);
 
     let currencyEmoji = EMOJIS.CURRENCY_TAILS;
     if (result === 'Heads') currencyEmoji = EMOJIS.CURRENCY;
 
-    reply({
+    await reply({
       content: `You got... ${result}! ${currencyEmoji}`,
-
-      interaction: interaction,
+      interaction,
     });
   },
-  getName: (): string => {
-    return COPY.COINFLIP.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

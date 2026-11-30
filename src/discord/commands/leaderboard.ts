@@ -2,64 +2,62 @@ import {
   ColorResolvable,
   ChatInputCommandInteraction,
   EmbedBuilder,
-  MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY } from '@/constants';
-import { LogCode } from '@/enums/logs';
-import { getDiscordLeaderboard } from '@/services/user';
+import { formatNumberToString } from '@parthenonlab/core';
+import { getLeaderboard } from '@parthenonlab/services';
 
-import { checkFeatureEnabled, log } from '../helpers';
+import { COLORS, COPY } from '@/constants';
 
+import { replyEphemeral, sendReply } from '../helpers';
+
+const TEXT = {
+  NAME: 'leaderboard',
+  DESCRIPTION: `Display a leaderboard based on amount of ${COPY.CURRENCY.PLURAL}`,
+  EMPTY: `Awkward.. it looks like nobody has any ${COPY.CURRENCY.SINGLE} right now.`,
+};
+
+/** `/leaderboard`: show the top 5 users by silver. */
 export const Leaderboard = {
   data: new SlashCommandBuilder()
-    .setName(COPY.LEADERBOARD.NAME)
-    .setDescription(COPY.LEADERBOARD.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'leaderboard' as const,
   execute: async (interaction: ChatInputCommandInteraction) => {
-    if (!(await checkFeatureEnabled('LEADERBOARD', interaction))) return;
+    const leaderboardUsers = await getLeaderboard('cash', 5);
 
-    try {
-      const leaderboardUsers = await getDiscordLeaderboard('cash', 5);
-
-      if (!leaderboardUsers.length) {
-        await interaction.reply({
-          content: `Awkward.. it looks like nobody has any ${CONFIG.CURRENCY.SINGLE} right now.`,
-          flags: MessageFlags.Ephemeral,
-        });
-        return;
-      }
-
-      const medals = ['🥇', '🥈', '🥉'];
-      const NAME_WIDTH = 20;
-
-      const formattedCash = leaderboardUsers.map(u => u.cash.toLocaleString());
-      const cashWidth = Math.max(...formattedCash.map(c => c.length));
-
-      const rows = leaderboardUsers.map((user, i) => {
-        const name = (user.discord_name || user.discord_username || '')
-          .slice(0, NAME_WIDTH)
-          .padEnd(NAME_WIDTH);
-        const cash = formattedCash[i].padStart(cashWidth);
-        const medal = medals[i] ?? '';
-        return `${i + 1}. ${name}  ${cash}  ${medal}`;
-      });
-
-      const description = `Here are the users with the highest ${CONFIG.CURRENCY.PLURAL}!`;
-      const content = `\`\`\`\n${rows.join('\n')}\n\`\`\``;
-
-      const embed = new EmbedBuilder()
-        .setTitle('Leaderboard')
-        .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
-        .addFields({ name: description, value: content });
-
-      await interaction.reply({ embeds: [embed] });
-    } catch (error) {
-      log({
-        type: LogCode.Error,
-        description: JSON.stringify(error),
-      });
+    if (!leaderboardUsers.length) {
+      await replyEphemeral(interaction, TEXT.EMPTY);
+      return;
     }
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const NAME_WIDTH = 20;
+
+    const formattedCash = leaderboardUsers.map(u =>
+      formatNumberToString(u.cash),
+    );
+    const cashWidth = Math.max(...formattedCash.map(c => c.length));
+
+    const rows = leaderboardUsers.map((user, i) => {
+      const name = (user.discord?.name || user.discord?.username || '')
+        .slice(0, NAME_WIDTH)
+        .padEnd(NAME_WIDTH);
+      const cash = formattedCash[i].padStart(cashWidth);
+      const medal = medals[i] ?? '';
+      return `${i + 1}. ${name}  ${cash}  ${medal}`;
+    });
+
+    const description = `Here are the users with the highest ${COPY.CURRENCY.PLURAL}!`;
+    const content = `\`\`\`\n${rows.join('\n')}\n\`\`\``;
+
+    const embed = new EmbedBuilder()
+      .setTitle('Leaderboard')
+      .setColor(COLORS.BLUE as ColorResolvable)
+      .addFields({ name: description, value: content });
+
+    await sendReply(interaction, { embeds: [embed] });
   },
-  getName: () => COPY.LEADERBOARD.NAME,
+  getName: (): string => TEXT.NAME,
 };

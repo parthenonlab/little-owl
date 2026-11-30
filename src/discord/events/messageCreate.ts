@@ -1,11 +1,60 @@
 import { Message } from 'discord.js';
 
-import { CONFIG, EMOJIS } from '@/constants';
+import { incCash } from '@parthenonlab/services';
+
+import { CONFIG, ECONOMY, EMOJIS } from '@/constants';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
+import { logger } from '@/lib/logger';
+import { truncateAtWord } from '@/lib/utils';
+import { isFeatureEnabled } from '@/state/settings';
 
-import { findOrCreateDiscordUser, incDiscordUser } from '@/services/user';
+import { findOrCreateMemberUser, fixTwitterLinks } from '../helpers';
 
+const MAX_MESSAGE_LENGTH = 2000;
+
+/**
+ * Repost a message with x.com/twitter.com links rewritten to fixvx.com,
+ * then delete the original.
+ *
+ * @param message - The incoming Discord message.
+ * @returns True if the message was reposted and deleted.
+ */
+const repostFixedTwitterLinks = async (message: Message): Promise<boolean> => {
+  if (!isFeatureEnabled('fixvx')) return false;
+  if (!message.channel.isSendable()) return false;
+
+  const fixed = fixTwitterLinks(message.content);
+  if (!fixed) return false;
+
+  const content = truncateAtWord(
+    `${message.author}: ${fixed}`,
+    MAX_MESSAGE_LENGTH,
+  );
+
+  try {
+    await message.channel.send({
+      content,
+      files: [...message.attachments.values()],
+      allowedMentions: { parse: [] },
+    });
+    await message.delete();
+    return true;
+  } catch (error) {
+    logger.error(
+      { err: error, discordId: message.author.id },
+      'Failed to repost fixed Twitter links',
+    );
+    return false;
+  }
+};
+
+/**
+ * Handle a new message: relay admin channel posts to the main server, repost
+ * x.com links via fixvx, react when the bot is mentioned, and reward chatting with silver.
+ *
+ * @param message - The new message.
+ */
 export const onMessageCreate = async (message: Message) => {
   if (!message.guild?.available) return;
   if (!message.channel.isTextBased()) return;
@@ -43,12 +92,16 @@ export const onMessageCreate = async (message: Message) => {
   if (message.guild.id !== SERVER_ID) return;
   if (message.author.id === discord.user?.id) return;
 
+  const isReposted = await repostFixedTwitterLinks(message);
+
   const owlRegex = /\blittle\s?owl\b/i;
   const contentLowerCase = message.content.toLowerCase();
   const hasLittleOwl = owlRegex.test(contentLowerCase);
 
-  // add a reaction if the message mentions the bot
-  if ((discord.user && message.mentions.has(discord.user)) || hasLittleOwl) {
+  if (
+    !isReposted &&
+    ((discord.user && message.mentions.has(discord.user)) || hasLittleOwl)
+  ) {
     await message.react(EMOJIS.CUSTOM.OWL);
   }
 
@@ -59,11 +112,13 @@ export const onMessageCreate = async (message: Message) => {
     words.length > 2 && words.some(word => wordRegex.test(word));
   const isValidAttachment = !!message.attachments.first();
 
-  const incAmount = isValidAttachment ? 2 : 1;
+  const incAmount = isValidAttachment
+    ? ECONOMY.CHAT_REWARD.DISCORD_ATTACHMENT
+    : ECONOMY.CHAT_REWARD.DISCORD;
   const isValid = isValidMsg || isValidAttachment;
 
   if (!isValid) return;
 
-  await findOrCreateDiscordUser(message.member.user);
-  await incDiscordUser(message.member.id, 'cash', incAmount);
+  await findOrCreateMemberUser(message.member.user, message.member);
+  await incCash({ discord_id: message.member.id }, incAmount);
 };

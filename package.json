@@ -1,39 +1,47 @@
 {
   "name": "little-owl",
-  "version": "2.1.1",
+  "version": "3.0.0",
   "private": true,
-  "main": "index.ts",
   "repository": "git@github.com:devthena/little-owl.git",
   "author": "athena@parthenon.app",
   "license": "MIT",
-  "dependencies": {
-    "@parthenonlab/models": "^0.3.0",
-    "@parthenonlab/types": "^0.3.0",
-    "discord.js": "^14.26.0",
-    "mongoose": "^9.3.3",
-    "nanoid": "^5.1.7",
-    "puppeteer": "^24.40.0",
-    "tmi.js": "^1.8.5"
+  "engines": {
+    "node": ">=26"
   },
-  "devDependencies": {
-    "@discordjs/rest": "^2.6.1",
-    "@types/jest": "^30.0.0",
-    "@types/node": "^25.5.0",
-    "@types/node-cron": "^3.0.11",
-    "@types/puppeteer": "^7.0.4",
-    "@types/tmi.js": "^1.8.6",
-    "dotenv": "^17.3.1",
-    "jest": "^30.3.0",
-    "node-cron": "^4.2.1",
-    "ts-jest": "^29.4.6",
+  "dependencies": {
+    "@parthenonlab/core": "^0.6.0",
+    "@parthenonlab/models": "^0.6.0",
+    "@parthenonlab/services": "^0.6.0",
+    "@parthenonlab/types": "^0.6.0",
+    "@twurple/api": "^8.2.0",
+    "@twurple/auth": "^8.2.0",
+    "@twurple/eventsub-base": "^8.2.0",
+    "@twurple/eventsub-ws": "^8.2.0",
+    "discord.js": "^14.28.1",
+    "mongoose": "^9.13.1",
+    "node-cron": "^4.6.0",
+    "pino": "^10.4.0",
+    "pino-pretty": "^13.2.0",
+    "puppeteer": "^24.43.1",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "jest": "^30.5.2",
+    "prettier": "3.10.1",
+    "ts-jest": "^29.4.15"
   },
   "scripts": {
     "dev": "STAGING=true ts-node -r tsconfig-paths/register src/index.ts",
-    "dev:register": "REGISTER=true STAGING=true ts-node -r tsconfig-paths/register src/index.ts",
+    "discord:register": "ts-node -r tsconfig-paths/register src/scripts/registerCommands.ts",
     "start": "ts-node -r tsconfig-paths/register -T src/index.ts",
-    "test": "jest"
+    "test": "jest",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "twitch:auth": "ts-node -r tsconfig-paths/register src/scripts/twitchAuth.ts",
+    "twitch:auth:staging": "STAGING=true ts-node -r tsconfig-paths/register src/scripts/twitchAuth.ts"
   }
 }

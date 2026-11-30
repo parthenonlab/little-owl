@@ -1,35 +1,64 @@
 import { GuildMember, PartialGuildMember } from 'discord.js';
 
-import { CONFIG } from '@/constants';
-import { LogCode } from '@/enums/logs';
-import { setDiscordUser } from '@/services/user';
+import { setDiscordAccount, setSubscriber } from '@parthenonlab/services';
 
-import { log } from '../helpers';
+import {
+  discordUserFooter,
+  findOrCreateMemberUser,
+  hasSubscriberRole,
+  log,
+} from '../helpers';
 
-const SUBSCRIBER_ROLE_IDS = [
-  CONFIG.ROLES.SUBSCRIBER.DISCORD,
-  CONFIG.ROLES.SUBSCRIBER.TWITCH,
-];
+const logMemberChange = (member: GuildMember, description: string) =>
+  log({
+    type: 'members',
+    description,
+    thumbnail: member.displayAvatarURL() || undefined,
+    footer: discordUserFooter(member.id),
+  });
 
+/**
+ * Log nickname and subscriber role changes, and keep the user's `discord.name` and `subscriber` fields in sync.
+ * A partial old member (not cached) has no previous nickname or roles, so nothing is logged for it.
+ *
+ * @param oldMember - The member before the update (partial if it wasn't cached).
+ * @param newMember - The member after the update.
+ */
 export const onGuildMemberUpdate = async (
   oldMember: GuildMember | PartialGuildMember,
   newMember: GuildMember,
 ) => {
-  const hadSubRole = oldMember.roles.cache.some(r =>
-    SUBSCRIBER_ROLE_IDS.includes(r.id),
-  );
-  const hasSubRole = newMember.roles.cache.some(r =>
-    SUBSCRIBER_ROLE_IDS.includes(r.id),
-  );
+  const { username } = newMember.user;
+
+  if (!oldMember.partial && oldMember.nickname !== newMember.nickname) {
+    logMemberChange(
+      newMember,
+      `${username} changed their nickname from ${oldMember.nickname ?? '(none)'} to ${
+        newMember.nickname ?? '(none)'
+      }.`,
+    );
+
+    // A cleared nickname falls back to the display name
+    await setDiscordAccount(newMember.id, { name: newMember.displayName });
+  }
+
+  const hadSubRole = hasSubscriberRole(oldMember);
+  const hasSubRole = hasSubscriberRole(newMember);
 
   if (hadSubRole === hasSubRole) return;
 
-  try {
-    await setDiscordUser(newMember.id, { subscriber: hasSubRole });
-  } catch (error) {
-    log({
-      type: LogCode.Error,
-      description: JSON.stringify(error),
-    });
+  if (!oldMember.partial) {
+    logMemberChange(
+      newMember,
+      `${username} has ${hasSubRole ? 'gained' : 'lost'} the subscriber role.`,
+    );
   }
+
+  // A new subscriber may not have a user yet, so create one with the role saved
+  if (hasSubRole) {
+    await findOrCreateMemberUser(newMember.user, newMember);
+    return;
+  }
+
+  await setSubscriber({ discord_id: newMember.id }, false);
 };

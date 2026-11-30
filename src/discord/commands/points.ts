@@ -1,27 +1,27 @@
 import { ChatInputCommandInteraction, SlashCommandBuilder } from 'discord.js';
-import { UserDocument } from '@parthenonlab/models';
+
+import { User } from '@parthenonlab/types';
 
 import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode } from '@/lib/utils';
-import { checkFeatureEnabled, reply } from '../helpers';
 
+import { reply } from '../helpers';
+
+const TEXT = {
+  DESCRIPTION: `Display the amount of ${COPY.CURRENCY.PLURAL} you have`,
+};
+
+/** `/points`: show the user's silver balance. */
 export const Points = {
   data: new SlashCommandBuilder()
-    .setName(COPY.POINTS.NAME)
-    .setDescription(COPY.POINTS.DESCRIPTION),
-  execute: async (
-    interaction: ChatInputCommandInteraction,
-    user: UserDocument,
-  ) => {
-    if (!(await checkFeatureEnabled('POINTS', interaction))) return;
-
-    reply({
+    .setName(COPY.COMMAND_NAMES.POINTS)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'points' as const,
+  execute: async (interaction: ChatInputCommandInteraction, user: User) => {
+    await reply({
       content: `Your current balance is: ${formatNumberToCode(user.cash)} ${EMOJIS.CURRENCY}`,
-
-      interaction: interaction,
+      interaction,
     });
   },
-  getName: (): string => {
-    return COPY.POINTS.NAME;
-  },
+  getName: (): string => COPY.COMMAND_NAMES.POINTS,
 };

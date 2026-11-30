@@ -1,157 +1,148 @@
 import {
+  Activity,
   ActivityType,
   ColorResolvable,
   EmbedBuilder,
+  Guild,
+  GuildMember,
   Presence,
+  Role,
 } from 'discord.js';
 
-import { CONFIG } from '@/constants';
-import { LogCode } from '@/enums/logs';
-import { BotState } from '@/interfaces/bot';
+import { COLORS, CONFIG } from '@/constants';
+import { logger } from '@/lib/logger';
+import { getStreamAlertCooldown, setStreamAlertCooldown } from '@/state/alerts';
+import { isFeatureEnabled } from '@/state/settings';
 
-import { log } from '../helpers';
+import { discordUserFooter, log } from '../helpers';
 
-export const onPresenceUpdate = async (
-  state: BotState,
-  oldPresence: Presence | null,
-  newPresence: Presence
-) => {
-  if (!newPresence.guild?.available) return;
-  if (!newPresence.member) return;
+const STREAM_ALERT_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 
-  const liveRole = newPresence.guild.roles.cache.find(
-    role => CONFIG.ROLES.LIVE.ENABLED && role.id === CONFIG.ROLES.LIVE.ID
+const logError = (error: unknown) =>
+  logger.error({ err: error }, 'Presence update failed');
+
+const getStreamActivity = (presence: Presence | null) =>
+  presence?.activities.find(
+    activity => activity.type === ActivityType.Streaming,
   );
 
-  const canBotManage =
-    newPresence.member.manageable ||
-    newPresence.member.id === newPresence.guild.ownerId;
+/** Finds nothing when `CONFIG.ROLES.LIVE.ID` is empty, which turns the live role off. */
+const findLiveRole = (guild: Guild) =>
+  guild.roles.cache.find(role => role.id === CONFIG.ROLES.LIVE.ID);
 
-  // member has gone offline
-  if (newPresence.status === 'offline' || newPresence.status === 'invisible') {
-    if (
-      liveRole &&
-      canBotManage &&
-      newPresence.member.roles.cache.has(liveRole.id)
-    ) {
-      newPresence.member.roles.remove(liveRole).catch(console.error);
-    }
-    return;
-  }
+/**
+ * Add the live role to a member who doesn't have it yet, and log it.
+ *
+ * @param member - The member who started streaming.
+ * @param liveRole - The live role, or undefined if disabled or not manageable.
+ */
+const addLiveRole = (member: GuildMember, liveRole?: Role) => {
+  if (!liveRole) return;
+  if (member.roles.cache.has(liveRole.id)) return;
 
-  if (newPresence.activities.length) {
-    const isStreaming = newPresence.activities.some(
-      activity => activity.type === ActivityType.Streaming
-    );
+  member.roles
+    .add(liveRole)
+    .then(() =>
+      log({
+        type: 'members',
+        description: `${member.user.username} aka ${member.displayName} has started streaming.`,
+        footer: discordUserFooter(member.id),
+      }),
+    )
+    .catch(logError);
+};
 
-    const hasBeenStreaming =
-      oldPresence &&
-      oldPresence.activities.some(
-        activity => activity.type === ActivityType.Streaming
-      );
+/**
+ * Remove the live role from a member who has it.
+ *
+ * @param member - The member who is no longer streaming.
+ * @param liveRole - The live role, or undefined if disabled or not manageable.
+ */
+const removeLiveRole = (member: GuildMember, liveRole?: Role) => {
+  if (!liveRole) return;
+  if (!member.roles.cache.has(liveRole.id)) return;
 
-    if (isStreaming) {
-      // member has started streaming
-      if (
-        liveRole &&
-        canBotManage &&
-        !newPresence.member.roles.cache.has(liveRole.id)
-      ) {
-        newPresence.member.roles
-          .add(liveRole)
-          .then(_data => {
-            log({
-              type: LogCode.Activity,
-              description: `${newPresence.member?.user.username} aka ${newPresence.member?.displayName} has started streaming.`,
-              footer: `Discord User ID: ${newPresence.member?.id}`,
-            });
-          })
-          .catch(console.error);
-      }
+  member.roles.remove(liveRole).catch(logError);
+};
 
-      // stream announcement for server owner
-      if (
-        !hasBeenStreaming &&
-        CONFIG.ALERTS.LIVE.ENABLED &&
-        newPresence.guild.ownerId === newPresence.member.id
-      ) {
-        const streamActivity = newPresence.activities.find(
-          activity => activity.type == ActivityType.Streaming
-        );
+/**
+ * Announce the stream in the alert channel with `@everyone`, then start the cooldown.
+ *
+ * @param guild - The server the alert is posted in.
+ * @param member - The streaming member (the server owner).
+ * @param streamActivity - The member's streaming activity.
+ */
+const sendStreamAlert = (
+  guild: Guild,
+  member: GuildMember,
+  streamActivity: Activity,
+) => {
+  if (!isFeatureEnabled('live_alert')) return;
+  if (Date.now() < getStreamAlertCooldown()) return;
 
-        const streamAlertChannelExists = newPresence.guild.channels.cache.find(
-          channel => channel.id === CONFIG.ALERTS.LIVE.ID
-        );
+  const channel = guild.channels.cache.get(CONFIG.CHANNELS.MAIN.LIVE_ALERTS);
+  if (!channel?.isTextBased()) return;
 
-        const isStreamAlertInCooldown =
-          Date.now() < state.cooldowns.stream.getTime();
+  let liveMessage = '';
 
-        if (
-          streamActivity &&
-          streamAlertChannelExists &&
-          !isStreamAlertInCooldown
-        ) {
-          let liveMessage = '';
+  if (streamActivity.details) liveMessage += streamActivity.details;
+  if (streamActivity.url) liveMessage += `\n\n${streamActivity.url}`;
 
-          if (streamActivity.details) liveMessage += streamActivity.details;
-          if (streamActivity.url) liveMessage += `\n\n${streamActivity.url}`;
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.BLUE as ColorResolvable)
+    .setAuthor({
+      name: member.displayName,
+      iconURL: member.displayAvatarURL(),
+    })
+    .setTitle(`Now Streaming ${streamActivity.state}`)
+    .setDescription(liveMessage)
+    .setThumbnail(member.user.displayAvatarURL())
+    .setFooter({
+      text: `Posted on ${streamActivity.createdAt.toDateString()}`,
+    });
 
-          const liveImage = streamActivity.assets?.largeImageURL();
+  const liveImage = streamActivity.assets?.largeImageURL();
+  if (liveImage) embed.setImage(liveImage);
 
-          const botEmbed = new EmbedBuilder()
-            .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
-            .setAuthor({
-              name: newPresence.member.displayName,
-              iconURL: newPresence.member.displayAvatarURL(),
-            })
-            .setTitle(`Now Streaming ${streamActivity.state}`)
-            .setDescription(liveMessage)
-            .setThumbnail(newPresence.member.user.displayAvatarURL())
-            .setFooter({
-              text: `Posted on ${streamActivity.createdAt.toDateString()}`,
-            });
+  channel
+    .send({
+      content: `@everyone ${member.displayName} is now live!`,
+      embeds: [embed],
+    })
+    .catch(logError)
+    .finally(() => {
+      setStreamAlertCooldown(Date.now() + STREAM_ALERT_COOLDOWN_MS);
+    });
+};
 
-          if (liveImage) botEmbed.setImage(liveImage);
+/**
+ * Keep the live role in sync with streaming status, and announce the server owner going live.
+ *
+ * @param oldPresence - The previous presence, or `null` if it was not cached.
+ * @param newPresence - The updated presence.
+ */
+export const onPresenceUpdate = async (
+  oldPresence: Presence | null,
+  newPresence: Presence,
+) => {
+  const { guild, member } = newPresence;
 
-          const streamAlertChannel = newPresence.guild.channels.cache.get(
-            CONFIG.ALERTS.LIVE.ID
-          );
+  if (!guild?.available) return;
+  if (!member) return;
 
-          if (!streamAlertChannel || !streamAlertChannel.isTextBased()) return;
+  const canBotManage = member.manageable || member.id === guild.ownerId;
+  const liveRole = canBotManage ? findLiveRole(guild) : undefined;
 
-          streamAlertChannel
-            .send({
-              content: `@everyone ${newPresence.member.displayName} is now live!`,
-              embeds: [botEmbed],
-            })
-            .catch(console.error)
-            .finally(() => {
-              state.cooldowns.stream = new Date(
-                Date.now() + 12 * 60 * 60 * 1000
-              );
-            });
-        }
-      }
-      return;
-    }
+  const isOffline =
+    newPresence.status === 'offline' || newPresence.status === 'invisible';
+  const streamActivity = isOffline ? undefined : getStreamActivity(newPresence);
 
-    // member has ended their stream
-    if (
-      liveRole &&
-      canBotManage &&
-      newPresence.member.roles.cache.has(liveRole.id)
-    ) {
-      newPresence.member.roles.remove(liveRole).catch(console.error);
-    }
+  if (!streamActivity) return removeLiveRole(member, liveRole);
 
-    return;
-  }
+  addLiveRole(member, liveRole);
 
-  if (
-    liveRole &&
-    canBotManage &&
-    newPresence.member.roles.cache.has(liveRole.id)
-  ) {
-    newPresence.member.roles.remove(liveRole).catch(console.error);
-  }
+  if (getStreamActivity(oldPresence)) return;
+  if (member.id !== guild.ownerId) return;
+
+  sendStreamAlert(guild, member, streamActivity);
 };

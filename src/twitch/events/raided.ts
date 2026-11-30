@@ -1,13 +1,15 @@
-import { log } from '@/discord/helpers';
-import { LogCode } from '@/enums/logs';
+import { EventSubChannelChatRaidNotificationEvent } from '@twurple/eventsub-base';
 
-export const onRaided = (
-  _channel: string,
-  username: string,
-  viewers: number,
-) => {
+import { log } from '@/discord/helpers';
+
+/**
+ * Log an incoming raid to the Twitch notifications channel.
+ *
+ * @param event - The raid notification.
+ */
+export const onRaided = (event: EventSubChannelChatRaidNotificationEvent) => {
   log({
-    type: LogCode.Alert,
-    description: `${username} has raided the chat with ${viewers} viewers!`,
+    type: 'twitchNotifications',
+    description: `${event.raiderName} has raided the chat with ${event.viewerCount} viewers!`,
   });
 };

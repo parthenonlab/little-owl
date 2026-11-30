@@ -4,39 +4,101 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { UserDocument } from '@parthenonlab/models';
+import { Browser } from 'puppeteer';
+
+import { formatNumberToString } from '@parthenonlab/core';
+import { getUserRank, setDiscordAccount } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
 import { FIGTREE_FONT_FACE } from '@/assets/fonts';
-import { COPY, MONTH_MAP } from '@/constants';
-import { LogCode } from '@/enums/logs';
 import { SilverIcon, StarIcon } from '@/icons';
+import { parseHexToRGB } from '@/lib/utils';
 
-import { formatNumberToString, parseHexToRGB } from '@/lib/utils';
-import { getDiscordUserRank, setDiscordUser } from '@/services/user';
-import { checkFeatureEnabled, log, useBrowser } from '../helpers';
+import { reply, sendReply, useBrowser } from '../helpers';
 
+const MONTH_ABBREVIATIONS = [
+  'JAN',
+  'FEB',
+  'MAR',
+  'APR',
+  'MAY',
+  'JUN',
+  'JUL',
+  'AUG',
+  'SEP',
+  'OCT',
+  'NOV',
+  'DEC',
+];
+
+const TEXT = {
+  NAME: 'profile',
+  DESCRIPTION: 'Display your profile',
+  FAILED: 'Failed to generate profile image.',
+  MEMBER_NOT_FOUND: 'Failed to generate profile image: Member not found.',
+};
+
+/**
+ * Render the profile card HTML and screenshot the `#profile` element.
+ * The page is always closed, even if rendering or the screenshot fails.
+ *
+ * @param browser - The shared Puppeteer browser.
+ * @param html - The profile card HTML.
+ * @returns The PNG image, or null if the `#profile` element can't be measured.
+ */
+const renderProfileImage = async (
+  browser: Browser,
+  html: string,
+): Promise<Buffer | null> => {
+  const page = await browser.newPage();
+
+  try {
+    await page.setViewport({ width: 2560, height: 1440, deviceScaleFactor: 2 });
+    await page.setContent(html, { waitUntil: 'load' });
+    await page.waitForSelector('#profile');
+
+    const element = await page.$('#profile');
+    const boundingBox = await element?.boundingBox();
+
+    if (!boundingBox) return null;
+
+    const screenshot = await page.screenshot({
+      clip: boundingBox,
+      type: 'png',
+      fullPage: false,
+    });
+
+    return Buffer.from(screenshot);
+  } finally {
+    await page.close();
+  }
+};
+
+/** `/profile`: render the user's profile card (balance, stars, rank) as an image. */
 export const Profile = {
   data: new SlashCommandBuilder()
-    .setName(COPY.PROFILE.NAME)
-    .setDescription(COPY.PROFILE.DESCRIPTION),
-  execute: async (
-    interaction: ChatInputCommandInteraction,
-    user: UserDocument,
-  ) => {
-    if (!(await checkFeatureEnabled('PROFILE', interaction))) return;
-
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'profile' as const,
+  execute: async (interaction: ChatInputCommandInteraction, user: User) => {
     await interaction.deferReply();
 
     const member = await interaction.guild?.members.fetch(interaction.user.id);
 
+    // Edits the deferred reply
     if (!member) {
-      await interaction.editReply({
-        content: 'Failed to generate profile image: Member not found.',
-      });
+      await reply({ content: TEXT.MEMBER_NOT_FOUND, interaction });
       return;
     }
 
-    const userRank = (await getDiscordUserRank(user.cash)) ?? 'N/A';
+    // Keeps the stored name current, e.g. after a nickname change while the bot was offline
+    if (user.discord?.name !== member.displayName) {
+      await setDiscordAccount(interaction.user.id, {
+        name: member.displayName,
+      });
+    }
+
+    const userRank = await getUserRank('cash', user.cash);
 
     const avatarURL = member.displayAvatarURL({ size: 256, extension: 'png' });
     const avatarBase64 = await fetch(avatarURL)
@@ -146,7 +208,7 @@ export const Profile = {
       <body>
         <div id="profile">
           <p class="membership">MEMBER SINCE ${
-            MONTH_MAP[member.joinedAt?.getMonth() || 0]
+            MONTH_ABBREVIATIONS[member.joinedAt?.getMonth() || 0]
           } ${member.joinedAt?.getFullYear()}</p>
           <div class="content">
             <figure class="avatar">
@@ -176,63 +238,20 @@ export const Profile = {
     `;
 
     await useBrowser(async browser => {
-      const page = await browser.newPage();
+      const buffer = await renderProfileImage(browser, htmlContent);
 
-      await page.setViewport({
-        width: 2560,
-        height: 1440,
-        deviceScaleFactor: 2,
-      });
-
-      await page.setContent(htmlContent, { waitUntil: 'load' });
-
-      await page.waitForSelector('#profile');
-      const element = await page.$('#profile');
-
-      if (element) {
-        const boundingBox = await element.boundingBox();
-        if (boundingBox) {
-          const screenshot = await page.screenshot({
-            clip: boundingBox,
-            type: 'png',
-            fullPage: false,
-          });
-
-          const buffer = Buffer.from(screenshot);
-
-          await page.close();
-
-          const attachment = new AttachmentBuilder(buffer, {
-            name: 'profile.png',
-          });
-
-          try {
-            await interaction.editReply({ files: [attachment] });
-
-            if (user.discord_name !== member.displayName) {
-              await setDiscordUser(interaction.user.id, {
-                discord_name: member.displayName,
-              });
-            }
-          } catch (error) {
-            log({
-              type: LogCode.Error,
-              description: JSON.stringify(error),
-            });
-          }
-
-          return;
-        }
+      if (!buffer) {
+        await reply({ content: TEXT.FAILED, interaction });
+        return;
       }
 
-      await page.close();
-
-      await interaction.editReply({
-        content: 'Failed to generate profile image.',
+      const attachment = new AttachmentBuilder(buffer, {
+        name: 'profile.png',
       });
+
+      // Edits the deferred reply
+      await sendReply(interaction, { files: [attachment] });
     });
   },
-  getName: (): string => {
-    return COPY.PROFILE.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

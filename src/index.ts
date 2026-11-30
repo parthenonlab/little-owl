@@ -1,90 +1,150 @@
-import { version } from 'process';
+process.loadEnvFile();
 
-if (parseInt(version.slice(1).split('.')[0], 10) < 22) {
-  console.error('🦉 Error: Node Version 22 or Higher Is Required');
-  process.exit(1);
-}
-
-require('dotenv').config();
+import { ClientEvents } from 'discord.js';
 
 import * as de from '@/discord/events';
-import * as te from '@/twitch/events';
 
-import { DEFAULT_SHOP_STATE } from '@/constants/pokemon';
-import { registerDiscordCommands } from '@/discord/helpers';
-
-import { BotState } from '@/interfaces/bot';
-import { PokemonExplorePayload } from '@/interfaces/pokemon';
-
-import { discord, twitch } from '@/lib/clients';
+import { flushDiscordErrors, forwardErrorsToDiscord } from '@/discord/helpers';
+import { connectDiscord, discord, eventsub } from '@/lib/clients';
 import { connectDatabase, sleepTime } from '@/lib/config';
-import { findOrCreateShop } from '@/services/shop';
-
+import { logger, withErrorLogging } from '@/lib/logger';
 import { scheduleTasks } from '@/scheduler';
+import { loadSettings } from '@/state/settings';
+import { loadShopStock } from '@/state/shop';
+import { getTwitchIds } from '@/state/twitch';
+import * as te from '@/twitch/events';
+import { initTwitchAuth } from '@/twitch/helpers';
 
-const state: BotState = {
-  activityIndex: 1,
-  cooldowns: {
-    stream: new Date(),
-  },
-  exploreList: new Map<string, PokemonExplorePayload>(),
-  reminderIndex: 0,
-  shop: DEFAULT_SHOP_STATE,
-  timers: [],
-  twitchChatQueue: 0,
+/** Add a Discord.js listener whose errors are logged with the event name. */
+const onDiscord = <K extends keyof ClientEvents>(
+  event: K,
+  handler: (...args: ClientEvents[K]) => unknown,
+) => {
+  discord.on(
+    event,
+    withErrorLogging('Discord event handler failed', { event }, handler),
+  );
 };
 
+/** Wrap an EventSub handler so its errors are logged with the subscription type. */
+const safeEventSub = <A extends unknown[]>(
+  event: string,
+  handler: (...args: A) => unknown,
+) => withErrorLogging('EventSub handler failed', { event }, handler);
+
 const addEventListeners = async () => {
-  discord.on('guildBanAdd', de.onGuildBanAdd);
-  discord.on('guildMemberAdd', de.onGuildMemberAdd);
-  discord.on('guildMemberRemove', de.onGuildMemberRemove);
-  discord.on('guildMemberUpdate', de.onGuildMemberUpdate);
-  discord.on('interactionCreate', de.onInteractionCreate.bind(null, state));
-  discord.on('messageCreate', de.onMessageCreate);
-  discord.on('messageDelete', de.onMessageDelete);
-  discord.on('presenceUpdate', de.onPresenceUpdate.bind(null, state));
+  onDiscord('guildBanAdd', de.onGuildBanAdd);
+  onDiscord('guildBanRemove', de.onGuildBanRemove);
+  onDiscord('guildMemberAdd', de.onGuildMemberAdd);
+  onDiscord('guildMemberRemove', de.onGuildMemberRemove);
+  onDiscord('guildMemberUpdate', de.onGuildMemberUpdate);
+  onDiscord('interactionCreate', de.onInteractionCreate);
+  onDiscord('messageCreate', de.onMessageCreate);
+  onDiscord('messageDelete', de.onMessageDelete);
+  onDiscord('messageDeleteBulk', de.onMessageDeleteBulk);
+  onDiscord('messageUpdate', de.onMessageUpdate);
+  onDiscord('presenceUpdate', de.onPresenceUpdate);
+  onDiscord('userUpdate', de.onUserUpdate);
 
-  console.log('🦉 Little Owl: Discord.js Event Listeners Added');
+  logger.info('Discord.js event listeners added');
+};
 
-  twitch.on('ban', te.onBan);
-  twitch.on('chat', te.onChat.bind(null, state));
-  twitch.on('cheer', te.onCheer);
-  twitch.on('join', te.onJoin);
-  twitch.on('part', te.onPart);
-  twitch.on('raided', te.onRaided);
-  twitch.on('resub', te.onResub);
-  twitch.on('subgift', te.onSubGift);
-  twitch.on('submysterygift', te.onSubMysteryGift);
-  twitch.on('subscription', te.onSubscription);
-  twitch.on('timeout', te.onTimeout);
+const addTwitchListeners = () => {
+  eventsub.onSubscriptionCreateFailure((subscription, error) =>
+    logger.error(
+      { err: error, subscriptionId: subscription.id },
+      'EventSub subscription failed',
+    ),
+  );
+  eventsub.onRevoke((subscription, status) =>
+    logger.error(
+      { subscriptionId: subscription.id, status },
+      'EventSub subscription revoked',
+    ),
+  );
 
-  console.log('🦉 Little Owl: TMI.js Event Listeners Added');
+  const { botId, broadcasterId } = getTwitchIds();
+
+  eventsub.onChannelChatMessage(
+    broadcasterId,
+    botId,
+    safeEventSub('channel.chat.message', te.onChat),
+  );
+  eventsub.onChannelChatNotification(
+    broadcasterId,
+    botId,
+    safeEventSub('channel.chat.notification', te.onChatNotification),
+  );
+  eventsub.onChannelModerate(
+    broadcasterId,
+    botId,
+    safeEventSub('channel.moderate', te.onModerate),
+  );
+
+  eventsub.start();
+
+  logger.info('EventSub listener started');
 };
 
 const addSleepListeners = async () => {
   process.on('SIGINT', async () => {
-    console.log('🦉 Little Owl: Received SIGINT');
-    await sleepTime(state);
+    logger.info('Received SIGINT');
+    await sleepTime();
   });
   process.on('SIGTERM', async () => {
-    console.log('🦉 Little Owl: Received SIGTERM');
-    await sleepTime(state);
+    logger.info('Received SIGTERM');
+    await sleepTime();
   });
 
-  console.log('🦉 Little Owl: Sleep Listeners Added');
+  logger.info('Sleep listeners added');
+};
+
+const addCrashListeners = () => {
+  // Log and keep running; a stray rejection shouldn't take the bot down
+  process.on('unhandledRejection', reason => {
+    logger.error({ err: reason }, 'Unhandled rejection');
+  });
+
+  // Process state is unknown after an uncaught exception, so log and exit
+  process.on('uncaughtException', async error => {
+    logger.fatal({ err: error }, 'Uncaught exception');
+    await flushDiscordErrors();
+    process.exit(1);
+  });
+};
+
+/**
+ * Initialize Twitch auth. Failures are non-fatal so the Discord side keeps running.
+ *
+ * @returns Whether Twitch is available.
+ */
+const initTwitch = async (): Promise<boolean> => {
+  try {
+    await initTwitchAuth();
+    logger.info('Twitch auth initialized');
+    return true;
+  } catch (error) {
+    logger.error({ err: error }, 'Twitch disabled until the bot is restarted');
+    return false;
+  }
 };
 
 const init = async () => {
+  forwardErrorsToDiscord();
+  addCrashListeners();
   await connectDatabase();
+  await loadSettings();
 
-  const shopState = await findOrCreateShop();
-  if (shopState) state.shop = shopState;
+  const isTwitchReady = await initTwitch();
 
+  await loadShopStock();
+
+  // Listeners first, so no event arrives before its handler
   await addEventListeners();
+  await connectDiscord();
+  if (isTwitchReady) addTwitchListeners();
   await addSleepListeners();
-  scheduleTasks(state);
+  scheduleTasks();
 };
-
-if (process.env.REGISTER) registerDiscordCommands();
 
 init();

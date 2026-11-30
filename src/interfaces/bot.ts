@@ -1,39 +1,52 @@
-import { CommandInteraction } from 'discord.js';
-import { ScheduledTask } from 'node-cron';
+import {
+  GuildMember,
+  InteractionReplyOptions,
+  RepliableInteraction,
+} from 'discord.js';
 
-import { LogCode } from '@/enums/logs';
+/** A cached server member, or an uncached one from an interaction's API data (which only has `nick`). */
+export type Member = GuildMember | { nick?: string | null };
 
-import { PokemonExplorePayload } from './pokemon';
-import { ShopState } from './shop';
+/**
+ * Discord audit log channels. Errors aren't a log type: they go through the app logger,
+ * which forwards them to the errors channel.
+ */
+export type LogType =
+  | 'accounts'
+  | 'members'
+  | 'messages'
+  | 'moderation'
+  | 'settings'
+  | 'twitchNotifications';
 
-export interface BotState {
-  activityIndex: number;
-  cooldowns: {
-    stream: Date;
-  };
-  exploreList: Map<string, PokemonExplorePayload>;
-  reminderIndex: number;
-  shop: ShopState;
-  timers: ScheduledTask[];
-  twitchChatQueue: number;
-}
+export type Platform = 'discord' | 'twitch';
 
-export interface LogProps {
-  type: LogCode;
+interface BaseLogProps {
   title?: string;
   description: string;
-  image?: string;
   authorIcon?: string;
   thumbnail?: string;
   footer?: string;
 }
 
-export interface ObjectProps {
-  [key: string]: any;
-}
+/** Moderation covers both platforms, so it must say which one. */
+export type LogProps = BaseLogProps &
+  (
+    | { type: 'moderation'; platform: Platform }
+    | { type: Exclude<LogType, 'moderation'>; platform?: never }
+  );
+
+/** An embed for the errors channel. Only sent by the error forwarder. */
+export type ErrorLogProps = BaseLogProps;
 
 export interface ReplyProps {
   content: string;
   ephemeral?: boolean;
-  interaction: CommandInteraction;
+  interaction: RepliableInteraction;
 }
+
+/** What `sendReply()` sends: the parts of a reply that also work when editing or following up. */
+export type SendReplyOptions = Pick<
+  InteractionReplyOptions,
+  'components' | 'embeds' | 'files'
+> & { ephemeral?: boolean };

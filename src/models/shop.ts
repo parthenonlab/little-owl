@@ -1,18 +1,15 @@
-import { model, models, Schema } from 'mongoose';
+import { model, Schema } from 'mongoose';
 
-import { ShopDocument } from '@/interfaces/shop';
-import { getENV } from '@/lib/config';
+import { ShopState } from '@/interfaces/shop';
 
-const { MONGODB_SHOP } = getENV();
-
-const shopSchema = new Schema<ShopDocument>(
+const shopSchema = new Schema<ShopState>(
   {
     pokeball: { type: Number, required: true },
     greatball: { type: Number, required: true },
     ultraball: { type: Number, required: true },
     masterball: { type: Number, required: true },
   },
-  { collection: MONGODB_SHOP, versionKey: false },
+  { collection: 'shop', versionKey: false },
 );
 
-export const ShopModel = models.Shop || model<ShopDocument>('Shop', shopSchema);
+export const ShopModel = model<ShopState>('Shop', shopSchema);

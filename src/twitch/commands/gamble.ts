@@ -1,88 +1,72 @@
-import { UserDocument } from '@parthenonlab/models';
+import { incCash, recordGamble, setLastUsed } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
-import { CONFIG, EMOTES } from '@/constants';
+import { COPY, EMOTES } from '@/constants';
+import { getCurrency, parseWager, rollGamble } from '@/lib/utils';
+import { isFeatureEnabled } from '@/state/settings';
 
-import { twitch } from '@/lib/clients';
-import { isFeatureEnabled } from '@/lib/config';
-import { getCurrency, isNumber, weightedRandom } from '@/lib/utils';
+import { say } from '../helpers/say';
 
-import { updateActivity } from '@/services/activity';
-import { saveGambleStats } from '@/services/stats';
-import { setTwitchUser } from '@/services/user';
+const TEXT = {
+  NO_CASH: (username: string) =>
+    `${username} you have no ${COPY.CURRENCY.SINGLE} to gamble. ${EMOTES.GAMBLE.LOST}`,
+  NOT_ENOUGH: (username: string) =>
+    `${username} you don't have enough ${COPY.CURRENCY.PLURAL} to gamble. ${EMOTES.GAMBLE.INVALID}`,
+  LOST_ALL: (username: string) =>
+    `${username} lost all of their ${COPY.CURRENCY.PLURAL}. ${EMOTES.GAMBLE.LOST}`,
+  WON: (username: string, wager: number, balance: number) =>
+    `${username} won ${wager} ${getCurrency(wager)}! ${EMOTES.GAMBLE.WIN} Current balance: ${balance} ${getCurrency(balance)}`,
+  LOST: (username: string, wager: number, balance: number) =>
+    `${username} lost ${wager} ${getCurrency(wager)}. ${EMOTES.GAMBLE.LOST} Current balance: ${balance} ${getCurrency(balance)}`,
+};
 
-export const onGamble = async (
-  channel: string,
-  user: UserDocument,
-  args: string[],
-) => {
-  if (!isFeatureEnabled('GAMBLE')) return;
+/**
+ * Handle `!gamble`: wager an amount, `all`, or `half` of the user's silver and announce the result.
+ *
+ * @param user - The chatter.
+ * @param args - The command arguments; the first is the wager.
+ */
+export const onGamble = async (user: User, args: string[]) => {
+  if (!isFeatureEnabled('gamble')) return;
+  if (!user.twitch) return;
 
-  const replies = {
-    lostAll: `${user.twitch_username} lost all of their ${CONFIG.CURRENCY.PLURAL}. ${EMOTES.GAMBLE.LOST}`,
-    noPoints: `${user.twitch_username} you have no ${CONFIG.CURRENCY.SINGLE} to gamble. ${EMOTES.GAMBLE.LOST}`,
-    notEnough: `${user.twitch_username} you don't have enough ${CONFIG.CURRENCY.PLURAL} to gamble. ${EMOTES.GAMBLE.INVALID}`,
-  };
+  const { id, username } = user.twitch;
 
   if (user.cash < 1) {
-    twitch.say(channel, replies.noPoints);
+    await say(TEXT.NO_CASH(username));
     return;
   }
 
-  const value = args[0];
+  const wager = parseWager(args[0] ?? '', user.cash);
 
-  if (!isNumber(value) && value !== 'all' && value !== 'half') return;
+  if (wager === null || wager < 1) return;
 
-  const amount = parseInt(value, 10);
+  // Take the wager first, so two gambles at once can't spend the same silver
+  const staked = await incCash({ twitch_id: id }, -wager);
 
-  if (amount < 1) return;
-
-  const probability = {
-    win: CONFIG.GAMBLE.WIN_PERCENT / 100,
-    loss: 1 - CONFIG.GAMBLE.WIN_PERCENT / 100,
-  };
-
-  const result = weightedRandom(probability);
-  const won = result === 'win';
-
-  let wager: number;
-
-  if (value === 'all') {
-    wager = user.cash;
-  } else if (value === 'half') {
-    wager = Math.round(user.cash / 2);
-  } else if (amount > user.cash) {
-    twitch.say(channel, replies.notEnough);
+  if (!staked) {
+    await say(TEXT.NOT_ENOUGH(username));
     return;
-  } else {
-    wager = amount;
   }
 
-  const newBalance = won ? user.cash + wager : user.cash - wager;
+  const won = rollGamble();
+  const updated = won ? await incCash({ twitch_id: id }, wager * 2) : staked;
 
-  if (won) {
-    twitch.say(
-      channel,
-      `${user.twitch_username} won ${wager} ${getCurrency(wager)}! ${
-        EMOTES.GAMBLE.WIN
-      } Current balance: ${newBalance} ${getCurrency(newBalance)}`,
-    );
-  } else if (newBalance === 0) {
-    twitch.say(channel, replies.lostAll);
-  } else {
-    twitch.say(
-      channel,
-      `${user.twitch_username} lost ${wager} ${getCurrency(wager)}. ${
-        EMOTES.GAMBLE.LOST
-      } Current balance: ${newBalance} ${getCurrency(newBalance)}`,
-    );
-  }
+  if (!updated) return;
 
-  await setTwitchUser(user.twitch_id!, { cash: newBalance });
+  const newBalance = updated.cash;
 
-  if (user.discord_id) {
-    await saveGambleStats(user.discord_id, { won, wager });
-    await updateActivity(user.discord_id, {
-      $set: { 'gamble.last_used': new Date() },
-    });
+  await say(
+    won
+      ? TEXT.WON(username, wager, newBalance)
+      : newBalance === 0
+        ? TEXT.LOST_ALL(username)
+        : TEXT.LOST(username, wager, newBalance),
+  );
+
+  // Stats and activity are kept per Discord account
+  if (user.discord) {
+    await recordGamble(user.discord.id, { won, wager });
+    await setLastUsed(user.discord.id, 'gamble');
   }
 };

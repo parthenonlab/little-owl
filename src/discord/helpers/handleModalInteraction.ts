@@ -1,19 +1,19 @@
 import { ModalSubmitInteraction } from 'discord.js';
 
 import { POKEBALLS } from '@/constants/pokemon';
-import { BotState } from '@/interfaces/bot';
-import { findOrCreateDiscordUser } from '@/services/user';
 
 import * as dc from '../commands';
 
+import { checkFeatureEnabled } from './checkFeatureEnabled';
+import { findOrCreateMemberUser } from './findOrCreateMemberUser';
+
 /**
  * Route a modal submit interaction to the appropriate command handler.
+ * A modal can be submitted after its feature was turned off, so each route checks its feature again.
  *
- * @param state - The current bot state.
  * @param interaction - The modal submit interaction to handle.
  */
 export const handleModalInteraction = async (
-  state: BotState,
   interaction: ModalSubmitInteraction,
 ) => {
   if (interaction.user.bot) return;
@@ -22,18 +22,17 @@ export const handleModalInteraction = async (
 
   if (originalUserId !== interaction.user.id) return;
 
-  // command: shop
-  if (command === 'shop') {
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
+  if (command === dc.Shop.getName()) {
+    if (!(await checkFeatureEnabled(dc.Shop.feature, interaction))) return;
 
     const pokeball = POKEBALLS.find(ball => ball.type === option);
+    if (!pokeball) return;
 
-    return dc.Shop.onModalSubmit(
-      state,
-      interaction,
-      user,
-      pokeball ?? POKEBALLS[0],
+    const user = await findOrCreateMemberUser(
+      interaction.user,
+      interaction.member,
     );
+
+    return dc.Shop.onModalSubmit(interaction, user, pokeball);
   }
 };

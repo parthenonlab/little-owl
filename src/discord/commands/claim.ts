@@ -6,56 +6,66 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { CONFIG, COPY, EMOJIS } from '@/constants';
-import { LogCode } from '@/enums/logs';
-import { getActivity, updateActivity } from '@/services/activity';
-import { incDiscordUser } from '@/services/user';
+import { getActivity, incCash, startCooldown } from '@parthenonlab/services';
 
-import { checkFeatureEnabled, log, reply } from '../helpers';
+import { COLORS, CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
 
-const CLAIM_AMOUNTS = {
-  BASE: 250,
-  DISCORD_SUB: 299,
-  NITRO_BOOSTER: 499,
-  TWITCH_TIER1: 599,
-  TWITCH_TIER2: 999,
-  TWITCH_TIER3: 2499,
+import { replyEphemeral, sendReply } from '../helpers';
+
+const TEXT = {
+  NAME: 'claim',
+  DESCRIPTION: `Claim your daily ${COPY.CURRENCY.PLURAL}`,
+  ON_COOLDOWN: (next: Date) =>
+    `You already claimed today. Next claim available <t:${Math.floor(next.getTime() / 1000)}:R>.`,
 };
-
-const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 const getTwitchTierBonus = (member: GuildMember): number => {
   const roles = CONFIG.ROLES.SUBSCRIBER;
   if (member.roles.cache.has(roles.TWITCH_TIER3))
-    return CLAIM_AMOUNTS.TWITCH_TIER3;
+    return ECONOMY.CLAIM.BONUS.TWITCH_TIER3;
   if (member.roles.cache.has(roles.TWITCH_TIER2))
-    return CLAIM_AMOUNTS.TWITCH_TIER2;
+    return ECONOMY.CLAIM.BONUS.TWITCH_TIER2;
   if (member.roles.cache.has(roles.TWITCH_TIER1))
-    return CLAIM_AMOUNTS.TWITCH_TIER1;
+    return ECONOMY.CLAIM.BONUS.TWITCH_TIER1;
   return 0;
 };
 
+/** `/claim`: pay the daily silver reward, with subscriber and booster bonuses, once per cooldown. */
 export const Claim = {
   data: new SlashCommandBuilder()
-    .setName(COPY.CLAIM.NAME)
-    .setDescription(COPY.CLAIM.DESCRIPTION),
+    .setName(TEXT.NAME)
+    .setDescription(TEXT.DESCRIPTION),
+  feature: 'claim' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
     member: GuildMember,
   ) => {
-    if (!(await checkFeatureEnabled('CLAIM', interaction))) return;
-
-    const claimActivity = await getActivity(interaction.user.id, 'claim');
     const now = new Date();
-    const lastUsed = claimActivity?.last_used;
 
-    if (lastUsed && now.getTime() - lastUsed.getTime() < COOLDOWN_MS) {
-      const nextClaim = new Date(lastUsed.getTime() + COOLDOWN_MS);
-      reply({
-        content: `You already claimed today. Next claim available <t:${Math.floor(nextClaim.getTime() / 1000)}:R>.`,
-        ephemeral: true,
-        interaction,
-      });
+    // Checks and starts the cooldown in one update, so two claims at once can't both pass
+    const started = await startCooldown(
+      interaction.user.id,
+      'claim',
+      ECONOMY.CLAIM.COOLDOWN_MS,
+      now,
+    );
+
+    if (!started) {
+      const lastUsed = (await getActivity(interaction.user.id, 'claim'))
+        ?.last_used;
+
+      if (
+        lastUsed &&
+        now.getTime() - lastUsed.getTime() < ECONOMY.CLAIM.COOLDOWN_MS
+      ) {
+        const nextClaim = new Date(
+          lastUsed.getTime() + ECONOMY.CLAIM.COOLDOWN_MS,
+        );
+        await replyEphemeral(interaction, TEXT.ON_COOLDOWN(nextClaim));
+        return;
+      }
+
+      await replyEphemeral(interaction, COPY.ERROR.GENERIC);
       return;
     }
 
@@ -63,29 +73,18 @@ export const Claim = {
     const discordSubBonus = member.roles.cache.has(
       CONFIG.ROLES.SUBSCRIBER.DISCORD,
     )
-      ? CLAIM_AMOUNTS.DISCORD_SUB
+      ? ECONOMY.CLAIM.BONUS.DISCORD_SUB
       : 0;
-    const nitroBonus = member.premiumSince ? CLAIM_AMOUNTS.NITRO_BOOSTER : 0;
+    const nitroBonus = member.premiumSince
+      ? ECONOMY.CLAIM.BONUS.NITRO_BOOSTER
+      : 0;
     const total =
-      CLAIM_AMOUNTS.BASE + twitchBonus + discordSubBonus + nitroBonus;
+      ECONOMY.CLAIM.BASE + twitchBonus + discordSubBonus + nitroBonus;
 
-    const updated = await updateActivity(interaction.user.id, {
-      $set: { 'claim.last_used': now },
-    });
-
-    if (!updated) {
-      reply({
-        content: 'Something went wrong. Please try again later.',
-        ephemeral: true,
-        interaction,
-      });
-      return;
-    }
-
-    await incDiscordUser(interaction.user.id, 'cash', total);
+    await incCash({ discord_id: interaction.user.id }, total);
 
     const lines: string[] = [
-      `Base Reward: \`${CLAIM_AMOUNTS.BASE}\` ${EMOJIS.CURRENCY}`,
+      `Base Reward: \`${ECONOMY.CLAIM.BASE}\` ${EMOJIS.CURRENCY}`,
     ];
     if (twitchBonus)
       lines.push(
@@ -100,15 +99,11 @@ export const Claim = {
     lines.push(`\n**TOTAL:** \`${total}\` ${EMOJIS.CURRENCY}`);
 
     const embed = new EmbedBuilder()
-      .setColor(CONFIG.COLORS.BLUE as ColorResolvable)
+      .setColor(COLORS.BLUE as ColorResolvable)
       .setTitle(`${interaction.user.displayName} claimed their daily reward!`)
       .setDescription(lines.join('\n'));
 
-    try {
-      await interaction.reply({ embeds: [embed] });
-    } catch (error) {
-      log({ type: LogCode.Error, description: JSON.stringify(error) });
-    }
+    await sendReply(interaction, { embeds: [embed] });
   },
-  getName: (): string => COPY.CLAIM.NAME,
+  getName: (): string => TEXT.NAME,
 };

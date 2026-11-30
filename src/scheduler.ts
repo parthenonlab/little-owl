@@ -1,7 +1,5 @@
 import cron from 'node-cron';
 
-import { BotState } from '@/interfaces/bot';
-
 import {
   restockShopDaily,
   restockShopWeekly,
@@ -9,42 +7,49 @@ import {
   updateBotActivity,
 } from '@/discord/helpers';
 
-import { LogCode } from '@/enums/logs';
-import { log } from '@/discord/helpers';
-
+import { logger, withErrorLogging } from '@/lib/logger';
+import { addTask } from '@/state/tasks';
 import { chatReminder } from '@/twitch/helpers';
 
-const safe = (fn: () => Promise<void>) => async () => {
-  try {
-    await fn();
-  } catch (error) {
-    log({ type: LogCode.Error, description: JSON.stringify(error) });
-  }
-};
+const safe = (task: string, fn: () => Promise<void>) =>
+  withErrorLogging('Scheduled task failed', { task }, fn);
 
-export const scheduleTasks = (state: BotState) => {
+/** Schedule every recurring cron task and track it so it can be stopped on shutdown. */
+export const scheduleTasks = () => {
   // Update bot activity and send Twitch chat reminder every HH:00 and HH:30
-  state.timers.push(
-    cron.schedule('0,30 * * * *', safe(async () => {
-      updateBotActivity(state);
-      chatReminder(state);
-    })),
+  addTask(
+    cron.schedule(
+      '0,30 * * * *',
+      safe('activityAndReminder', async () => {
+        updateBotActivity();
+        await chatReminder();
+      }),
+    ),
   );
 
   // Send a daily Discord message every 7:00 AM
-  state.timers.push(
-    cron.schedule('0 7 * * *', safe(() => sendServerGreeting())),
+  addTask(
+    cron.schedule(
+      '0 7 * * *',
+      safe('serverGreeting', () => sendServerGreeting()),
+    ),
   );
 
   // Restock pokeballs, greatballs, and ultraballs every day at midnight
-  state.timers.push(
-    cron.schedule('0 0 * * *', safe(() => restockShopDaily(state))),
+  addTask(
+    cron.schedule(
+      '0 0 * * *',
+      safe('restockDaily', () => restockShopDaily()),
+    ),
   );
 
   // Restock masterballs every Sunday at noon
-  state.timers.push(
-    cron.schedule('0 12 * * 0', safe(() => restockShopWeekly(state))),
+  addTask(
+    cron.schedule(
+      '0 12 * * 0',
+      safe('restockWeekly', () => restockShopWeekly()),
+    ),
   );
 
-  console.log('🦉 Little Owl: Scheduled Tasks Added');
+  logger.info('Scheduled tasks added');
 };

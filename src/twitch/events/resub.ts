@@ -1,17 +1,31 @@
-import { log } from '@/discord/helpers';
-import { LogCode } from '@/enums/logs';
-import { ObjectProps } from '@/interfaces/bot';
+import { EventSubChannelChatResubNotificationEvent } from '@twurple/eventsub-base';
 
-export const onResub = (
-  _channel: string,
-  username: string,
-  streakMonths: number,
-  message: string,
-  _userstate: ObjectProps,
-  _methods: ObjectProps,
+import {
+  findOrCreateTwitchUser,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
+import { log } from '@/discord/helpers';
+
+/**
+ * Log a resub to the Twitch notifications channel and set the subscriber's sub months to the cumulative total.
+ *
+ * @param event - The resub notification.
+ */
+export const onResub = async (
+  event: EventSubChannelChatResubNotificationEvent,
 ) => {
+  const { chatterId, chatterName, cumulativeMonths, streakMonths } = event;
+
   log({
-    type: LogCode.Alert,
-    description: `${username} has resubbed to the channel!\n\nStreak: ${streakMonths}\nMessage: ${message}`,
+    type: 'twitchNotifications',
+    description: `${chatterName} has resubbed to the channel!\n\nTotal: ${cumulativeMonths}\nStreak: ${
+      streakMonths ?? 'not shared'
+    }\nMessage: ${event.messageText}`,
   });
+
+  if (!cumulativeMonths) return;
+
+  await findOrCreateTwitchUser({ id: chatterId, username: chatterName });
+  await setTwitchAccount(chatterId, { cumulative_months: cumulativeMonths });
 };

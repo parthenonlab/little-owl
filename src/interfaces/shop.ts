@@ -1,10 +1,4 @@
-import { Document } from 'mongoose';
+import { PokeballType } from '@parthenonlab/types';
 
-export interface ShopState {
-  pokeball: number;
-  greatball: number;
-  ultraball: number;
-  masterball: number;
-}
-
-export interface ShopDocument extends Document, ShopState {}
+/** Stock left in the shop, by ball type. */
+export type ShopState = Record<PokeballType, number>;

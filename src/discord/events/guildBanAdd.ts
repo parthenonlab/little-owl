@@ -1,47 +1,43 @@
 import { GuildBan } from 'discord.js';
 
-import { LogCode } from '@/enums/logs';
-import { deleteActivity } from '@/services/activity';
-import { deleteStats } from '@/services/stats';
-import { deleteUserByDiscordId } from '@/services/user';
+import { removeBannedDiscordUser } from '@parthenonlab/services';
 
-import { log } from '../helpers/log';
+import { discordUserFooter, log } from '../helpers';
 
+/**
+ * Log a ban to the moderation channel, then delete the user's bot records and log what was removed.
+ *
+ * @param guildBan - The ban, with the banned user and reason.
+ */
 export const onGuildBanAdd = async (guildBan: GuildBan) => {
   const { user, reason } = guildBan;
   const reasonStr = reason ? `\nReason: ${reason}` : '';
+  const thumbnail = user.displayAvatarURL() || undefined;
 
   log({
-    type: LogCode.Leave,
+    type: 'moderation',
+    platform: 'discord',
     description: `${user.username} has been banned from the server.${reasonStr}`,
-    thumbnail: user.displayAvatarURL() || undefined,
-    footer: `Discord User ID: ${user.id}`,
+    thumbnail,
+    footer: discordUserFooter(user.id),
   });
 
-  await deleteActivity(user.id);
+  const result = await removeBannedDiscordUser(user.id);
+
+  if (!result) return;
+
+  const removed = [
+    'users',
+    result.activity && 'activities',
+    result.stats && 'stats',
+    result.inventory && 'inventories',
+    result.catches && `catches (${result.catches})`,
+  ].filter(Boolean);
 
   log({
-    type: LogCode.Deleted,
-    description: `Record for ${user.username} has been removed from the activities collection.`,
-    thumbnail: user.displayAvatarURL() || undefined,
-    footer: `Discord User ID: ${user.id} | Display Name: ${user.displayName}`,
-  });
-
-  await deleteStats(user.id);
-
-  log({
-    type: LogCode.Deleted,
-    description: `Record for ${user.username} has been removed from the stats collection.`,
-    thumbnail: user.displayAvatarURL() || undefined,
-    footer: `Discord User ID: ${user.id} | Display Name: ${user.displayName}`,
-  });
-
-  await deleteUserByDiscordId(user.id);
-
-  log({
-    type: LogCode.Deleted,
-    description: `Record for ${user.username} has been removed from the users collection.`,
-    thumbnail: user.displayAvatarURL() || undefined,
-    footer: `Discord User ID: ${user.id} | Display Name: ${user.displayName}`,
+    type: 'accounts',
+    description: `Records for ${user.username} have been removed from: ${removed.join(', ')}.`,
+    thumbnail,
+    footer: `${discordUserFooter(user.id)} | Display Name: ${user.displayName}`,
   });
 };

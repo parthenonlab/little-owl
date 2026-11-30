@@ -1,16 +1,23 @@
-import { log } from '@/discord/helpers';
-import { LogCode } from '@/enums/logs';
-import { ObjectProps } from '@/interfaces/bot';
+import { EventSubChannelTimeoutModerationEvent } from '@twurple/eventsub-base';
 
-export const onTimeout = (
-  _channel: string,
-  username: string,
-  reason: string,
-  duration: number,
-  _userstate: ObjectProps,
-) => {
+import { log } from '@/discord/helpers';
+
+/**
+ * Log a Twitch timeout to the moderation channel.
+ *
+ * @param event - The timeout moderation event.
+ */
+export const onTimeout = (event: EventSubChannelTimeoutModerationEvent) => {
+  const duration = Math.max(
+    0,
+    Math.round((event.expiryDate.getTime() - Date.now()) / 1000),
+  );
+
   log({
-    type: LogCode.Leave,
-    description: `${username} has been timed out for ${duration}s.\n\nReason: ${reason}`,
+    type: 'moderation',
+    platform: 'twitch',
+    description: `${event.userName} has been timed out for ${duration}s.\n\nReason: ${
+      event.reason || 'None'
+    }`,
   });
 };
