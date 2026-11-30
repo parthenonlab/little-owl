@@ -1,17 +1,15 @@
 import { EventSubChannelChatMessageEvent } from '@twurple/eventsub-base';
 
-import { COPY, ECONOMY, EMOTES, URLS } from '@/constants';
-
-import { log } from '@/discord/helpers';
-import { getCurrency, isNumber, parseSubMonths } from '@/lib/utils';
-
 import {
   findOrCreateTwitchUser,
-  getTwitchUserByName,
-  incTwitchUser,
-  setTwitchUser,
-} from '@/services/user';
+  getUserByTwitchUsername,
+  incCash,
+  setTwitchAccount,
+} from '@parthenonlab/services';
 
+import { COPY, ECONOMY, EMOTES, URLS } from '@/constants';
+import { log } from '@/discord/helpers';
+import { getCurrency, isInteger, parseSubMonths } from '@/lib/utils';
 import { isFeatureEnabled } from '@/state/settings';
 import { getTwitchIds, incChatCount } from '@/state/twitch';
 
@@ -29,12 +27,12 @@ const TEXT = {
   },
   /** `!name` replies with the link or code. */
   INFO: {
-    bsky: 'https://bsky.app/profile/athenaus.io',
     discord: 'https://discord.gg/EMsfWqk',
     dstmods: 'https://steamcommunity.com/workshop/filedetails/?id=1783032105',
     steam: 'https://steamcommunity.com/id/AthenaUS',
     switch: 'SW-8136-7007-4521',
-    web: 'https://parthenon.app',
+    twitter: 'https://x.com/AthenaUS',
+    web: URLS.HOME,
   } as Record<string, string>,
 };
 
@@ -68,13 +66,22 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
   if (event.isCheer) return onCheer(event);
 
-  const user = await findOrCreateTwitchUser(chatterId, chatterName);
-  if (!user) return;
+  const user = await findOrCreateTwitchUser({
+    id: chatterId,
+    username: chatterName,
+  });
 
   const subMonths = parseSubMonths(event.getBadgeInfo('subscriber'));
 
-  if (subMonths > user.sub_months) {
-    await setTwitchUser(chatterId, { sub_months: subMonths });
+  // The username is only stored on creation, so save renames for lookups like `!give`
+  const isRenamed = user.twitch?.username !== chatterName;
+  const isMoreMonths = subMonths > (user.twitch?.cumulative_months ?? 0);
+
+  if (isRenamed || isMoreMonths) {
+    await setTwitchAccount(chatterId, {
+      ...(isRenamed && { username: chatterName }),
+      ...(isMoreMonths && { cumulative_months: subMonths }),
+    });
   }
 
   const redeemId = event.rewardId;
@@ -91,7 +98,7 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
       description: `${chatterName} has claimed ${reward.silver} channel points to ${reward.silver} ${COPY.CURRENCY.PLURAL}!`,
     });
 
-    await incTwitchUser(chatterId, 'cash', reward.silver);
+    await incCash({ twitch_id: chatterId }, reward.silver);
     return;
   }
 
@@ -149,13 +156,13 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
     const amount = args[1];
 
-    if (!isNumber(amount)) return;
+    if (!isInteger(amount)) return;
 
     const value = parseInt(args[1], 10);
 
     if (value < 1) return;
 
-    const recipient = await getTwitchUserByName(recipientName);
+    const recipient = await getUserByTwitchUsername(recipientName);
 
     if (!recipient) return;
 
@@ -180,5 +187,5 @@ export const onChat = async (event: EventSubChannelChatMessageEvent) => {
 
   if (!isValid) return;
 
-  await incTwitchUser(chatterId, 'cash', ECONOMY.CHAT_REWARD.TWITCH);
+  await incCash({ twitch_id: chatterId }, ECONOMY.CHAT_REWARD.TWITCH);
 };

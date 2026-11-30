@@ -1,7 +1,7 @@
-import { UserDocument } from '@parthenonlab/models';
+import { incCash } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
 import { getCurrency } from '@/lib/utils';
-import { incTwitchUser } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
@@ -12,16 +12,13 @@ import { say } from '../helpers/say';
  * @param recipient - The user receiving the bonus.
  * @param value - The amount to give.
  */
-export const onBonus = async (recipient: UserDocument, value: number) => {
+export const onBonus = async (recipient: User, value: number) => {
   if (!isFeatureEnabled('bonus')) return;
+  if (!recipient.twitch) return;
 
-  if (recipient.twitch_id) {
-    await incTwitchUser(recipient.twitch_id, 'cash', value);
+  await incCash({ twitch_id: recipient.twitch.id }, value);
 
-    await say(
-      `${recipient.twitch_username} has received ${value} ${getCurrency(value)}`,
-    );
-  }
-
-  return;
+  await say(
+    `${recipient.twitch.username} has received ${value} ${getCurrency(value)}`,
+  );
 };

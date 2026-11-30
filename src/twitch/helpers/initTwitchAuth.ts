@@ -9,7 +9,7 @@ import { setTwitchIds } from '@/state/twitch';
  * Stores the bot's and broadcaster's Twitch user IDs in the Twitch store. The broadcaster is the first entry in `CHANNELS`.
  * Must run after the database is connected.
  *
- * @throws If `CHANNELS` has no broadcaster, either user can't be found, or no token is stored for the bot.
+ * @throws If `CHANNELS` has no broadcaster, either user can't be found, no token is stored for the bot, or the token can't be read.
  */
 export const initTwitchAuth = async (): Promise<void> => {
   const { CHANNELS, USERNAME } = getENV();
