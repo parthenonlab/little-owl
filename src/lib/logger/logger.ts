@@ -9,6 +9,9 @@ import {
 const isStaging = Boolean(process.env.STAGING);
 const isTest = process.env.NODE_ENV === 'test';
 
+/** Run by hand in a terminal, e.g. a script; a process manager's output isn't a TTY. */
+const isInteractive = Boolean(process.stdout.isTTY);
+
 /** A serialized log entry, as passed to the error sink. */
 export interface LogEntry {
   level: number;
@@ -23,7 +26,8 @@ let errorSink: ErrorSink | null = null;
 
 /**
  * Register a handler for every `error` and `fatal` entry (e.g. forwarding to Discord).
- * Pass null to stop forwarding.
+ *
+ * @param sink - The handler, or null to stop forwarding.
  */
 export const setErrorSink = (sink: ErrorSink | null) => {
   errorSink = sink;
@@ -47,9 +51,11 @@ const getLevel = () => {
   return 'info';
 };
 
-/** Readable output in staging; JSON lines to stdout in production. */
+/** Readable output in staging or a terminal; JSON lines to stdout otherwise (production under a process manager). */
 const getStdout = (): DestinationStream => {
-  if (!isStaging || isTest) return pino.destination({ dest: 1, sync: true });
+  if (isTest || (!isStaging && !isInteractive)) {
+    return pino.destination({ dest: 1, sync: true });
+  }
 
   return transport({
     target: 'pino-pretty',

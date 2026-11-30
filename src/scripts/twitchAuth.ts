@@ -4,7 +4,7 @@
  *
  * Imports are kept off the `@/lib/clients` and `@/lib/config` barrels so the Discord and EventSub clients don't start.
  */
-require('dotenv').config();
+process.loadEnvFile();
 
 import { randomBytes } from 'crypto';
 import { stdin, stdout } from 'process';
