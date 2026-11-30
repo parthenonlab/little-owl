@@ -1,11 +1,9 @@
-import { Routes } from 'discord.js';
-import { REST } from '@discordjs/rest';
+import { REST, Routes } from 'discord.js';
 
 import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
 
 import {
-  AccountLink,
   Bonus,
   Claim,
   CoinFlip,
@@ -26,11 +24,13 @@ import {
 } from '../commands';
 
 /**
- * Register all Discord slash commands via the REST API.
+ * Register all Discord slash commands via the REST API, replacing what's registered.
  * Registers production commands to the main guild, stage commands to the admin guild,
- * and global commands application-wide.
+ * and global commands application-wide. Each failure is logged.
+ *
+ * @returns `true` if every registration succeeded.
  */
-export const registerDiscordCommands = (): void => {
+export const registerDiscordCommands = async (): Promise<boolean> => {
   const { ADMIN_SERVER_ID, DISCORD_CLIENT_ID, DISCORD_TOKEN, SERVER_ID } =
     getENV();
 
@@ -39,7 +39,6 @@ export const registerDiscordCommands = (): void => {
   const commandsStage = [];
 
   // Main server commands
-  commands.push(AccountLink.data.toJSON());
   commands.push(Bonus.data.toJSON());
   commands.push(Claim.data.toJSON());
   commands.push(CoinFlip.data.toJSON());
@@ -64,43 +63,39 @@ export const registerDiscordCommands = (): void => {
 
   const rest = new REST({ version: '10' }).setToken(DISCORD_TOKEN);
 
-  if (commands.length > 0)
-    rest
-      .put(Routes.applicationGuildCommands(DISCORD_CLIENT_ID, SERVER_ID), {
-        body: commands,
-      })
-      .then(_data => logger.info('Discord PROD commands registered'))
-      .catch(error =>
-        logger.error(
-          { err: error },
-          'Discord PROD command registration failed',
-        ),
-      );
+  // One fixed message per scope, so each line says where its commands went
+  const register = async (
+    scope: 'Main server' | 'Admin server' | 'Global',
+    route: `/${string}`,
+    body: unknown[],
+  ): Promise<boolean> => {
+    try {
+      await rest.put(route, { body });
+      logger.info({ count: body.length }, `${scope} commands registered`);
+      return true;
+    } catch (error) {
+      logger.error({ err: error }, `${scope} command registration failed`);
+      return false;
+    }
+  };
 
-  if (commandsGlobal.length > 0)
-    rest
-      .put(Routes.applicationCommands(DISCORD_CLIENT_ID), {
-        body: commandsGlobal,
-      })
-      .then(_data => logger.info('Discord GLOBAL commands registered'))
-      .catch(error =>
-        logger.error(
-          { err: error },
-          'Discord GLOBAL command registration failed',
-        ),
-      );
+  const results = await Promise.all([
+    register(
+      'Main server',
+      Routes.applicationGuildCommands(DISCORD_CLIENT_ID, SERVER_ID),
+      commands,
+    ),
+    register(
+      'Admin server',
+      Routes.applicationGuildCommands(DISCORD_CLIENT_ID, ADMIN_SERVER_ID),
+      commandsStage,
+    ),
+    register(
+      'Global',
+      Routes.applicationCommands(DISCORD_CLIENT_ID),
+      commandsGlobal,
+    ),
+  ]);
 
-  if (commandsStage.length > 0)
-    rest
-      .put(
-        Routes.applicationGuildCommands(DISCORD_CLIENT_ID, ADMIN_SERVER_ID),
-        { body: commandsStage },
-      )
-      .then(_data => logger.info('Discord STAGE commands registered'))
-      .catch(error =>
-        logger.error(
-          { err: error },
-          'Discord STAGE command registration failed',
-        ),
-      );
+  return results.every(Boolean);
 };

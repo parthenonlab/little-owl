@@ -3,13 +3,13 @@ import {
   CommandInteractionOptionResolver,
 } from 'discord.js';
 
-import { CONFIG, EMOJIS } from '@/constants';
-import { findOrCreateDiscordUser } from '@/services/user';
+import { CONFIG, COPY, EMOJIS } from '@/constants';
 
 import * as dc from '../commands';
 
 import { checkFeatureEnabled } from './checkFeatureEnabled';
-import { reply } from './reply';
+import { findOrCreateMemberUser } from './findOrCreateMemberUser';
+import { replyEphemeral } from './reply';
 
 const COMMANDS = Object.values(dc);
 
@@ -32,20 +32,14 @@ export const handleCommandInteraction = async (
     if (!(await checkFeatureEnabled(command.feature, interaction))) return;
   }
 
-  const replyNoBot = () => {
-    reply({
-      content: `I'm only accepting human members for this command. ${EMOJIS.CUSTOM.BOT}`,
-      ephemeral: true,
-      interaction: interaction,
-    });
-  };
+  const findUser = () =>
+    findOrCreateMemberUser(interaction.user, interaction.member);
 
-  if (interaction.commandName === dc.AccountLink.getName()) {
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
-
-    return dc.AccountLink.execute(interaction, user);
-  }
+  const replyNoBot = () =>
+    replyEphemeral(
+      interaction,
+      `I'm only accepting human members for this command. ${EMOJIS.CUSTOM.BOT}`,
+    );
 
   if (interaction.commandName === dc.Help.getName()) {
     return dc.Help.execute(interaction);
@@ -67,7 +61,7 @@ export const handleCommandInteraction = async (
     if (recipient.bot) return replyNoBot();
 
     // The recipient may have no record yet, and the star would be lost
-    if (!(await findOrCreateDiscordUser(recipient))) return;
+    await findOrCreateMemberUser(recipient, options.getMember('user'));
 
     return dc.Star.execute(interaction, recipient);
   }
@@ -82,11 +76,10 @@ export const handleCommandInteraction = async (
     interaction.channelId === CONFIG.CHANNELS.MAIN.STAGE;
 
   if (!isInBotChannel) {
-    reply({
-      content: 'Please use this command in one of the bot channels.',
-      ephemeral: true,
-      interaction: interaction,
-    });
+    await replyEphemeral(
+      interaction,
+      'Please use this command in one of the bot channels.',
+    );
     return;
   }
 
@@ -98,8 +91,7 @@ export const handleCommandInteraction = async (
   }
 
   if (interaction.commandName === dc.Points.getName()) {
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
+    const user = await findUser();
 
     return dc.Points.execute(interaction, user);
   }
@@ -110,30 +102,26 @@ export const handleCommandInteraction = async (
 
   if (interaction.commandName === dc.Gamble.getName()) {
     if (!isInCasinoChannel) {
-      reply({
-        content: 'Please use the #casino channel to gamble your points.',
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(
+        interaction,
+        `Please use the #casino channel to gamble your ${COPY.CURRENCY.PLURAL}.`,
+      );
       return;
     }
 
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
+    const user = await findUser();
 
     return dc.Gamble.execute(interaction, user);
   }
 
   if (interaction.commandName === dc.Inventory.getName()) {
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
+    const user = await findUser();
 
     return dc.Inventory.execute(interaction, user);
   }
 
   if (interaction.commandName === dc.Shop.getName()) {
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
+    const user = await findUser();
 
     return dc.Shop.execute(interaction, user);
   }
@@ -143,8 +131,7 @@ export const handleCommandInteraction = async (
   }
 
   if (interaction.commandName === dc.Profile.getName()) {
-    const user = await findOrCreateDiscordUser(interaction.user);
-    if (!user) return;
+    const user = await findUser();
 
     return dc.Profile.execute(interaction, user);
   }
@@ -160,10 +147,9 @@ export const handleCommandInteraction = async (
     if (!mentioned) return;
     if (mentioned.bot) return replyNoBot();
 
-    const user = await findOrCreateDiscordUser(interaction.user);
-    const recipient = await findOrCreateDiscordUser(mentioned);
+    const user = await findUser();
+    await findOrCreateMemberUser(mentioned, options.getMember('user'));
 
-    if (!user || !recipient) return;
     return dc.Give.execute(interaction, user, mentioned);
   }
 
@@ -174,9 +160,8 @@ export const handleCommandInteraction = async (
     if (!mentioned) return;
     if (mentioned.bot) return replyNoBot();
 
-    const recipient = await findOrCreateDiscordUser(mentioned);
+    await findOrCreateMemberUser(mentioned, options.getMember('user'));
 
-    if (!recipient) return;
     return dc.Bonus.execute(interaction, mentioned);
   }
 

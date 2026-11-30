@@ -3,7 +3,7 @@ import { RepliableInteraction } from 'discord.js';
 import { Feature } from '@/interfaces/settings';
 import { isFeatureEnabled } from '@/state/settings';
 
-import { reply } from './reply';
+import { replyEphemeral } from './reply';
 
 const DISABLED = 'This command is not enabled in the server.';
 
@@ -19,7 +19,7 @@ export const checkFeatureEnabled = async (
   interaction: RepliableInteraction,
 ): Promise<boolean> => {
   if (!isFeatureEnabled(feature)) {
-    await reply({ content: DISABLED, ephemeral: true, interaction });
+    await replyEphemeral(interaction, DISABLED);
     return false;
   }
 

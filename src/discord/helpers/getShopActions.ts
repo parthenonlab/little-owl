@@ -1,5 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 
+import { POKEBALL_PRICES } from '@parthenonlab/core';
+
 import { POKEBALLS } from '@/constants/pokemon';
 import { ShopState } from '@/interfaces/shop';
 
@@ -19,7 +21,7 @@ export const getShopActions = (
   const row = new ActionRowBuilder<ButtonBuilder>();
 
   POKEBALLS.forEach(ball => {
-    if (shop[ball.type] > 0 && userCash >= ball.price) {
+    if (shop[ball.type] > 0 && userCash >= POKEBALL_PRICES[ball.type]) {
       row.addComponents(
         new ButtonBuilder()
           .setCustomId(`${userId}:shop:${ball.type}`)
