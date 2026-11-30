@@ -1,14 +1,15 @@
 import { Message } from 'discord.js';
 
+import { incCash } from '@parthenonlab/services';
+
 import { CONFIG, ECONOMY, EMOJIS } from '@/constants';
 import { discord } from '@/lib/clients';
 import { getENV } from '@/lib/config';
 import { logger } from '@/lib/logger';
 import { truncateAtWord } from '@/lib/utils';
-import { findOrCreateDiscordUser, incDiscordUser } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
 
-import { fixTwitterLinks } from '../helpers';
+import { findOrCreateMemberUser, fixTwitterLinks } from '../helpers';
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -118,6 +119,6 @@ export const onMessageCreate = async (message: Message) => {
 
   if (!isValid) return;
 
-  await findOrCreateDiscordUser(message.member.user);
-  await incDiscordUser(message.member.id, 'cash', incAmount);
+  await findOrCreateMemberUser(message.member.user, message.member);
+  await incCash({ discord_id: message.member.id }, incAmount);
 };

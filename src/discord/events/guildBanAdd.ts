@@ -1,8 +1,6 @@
 import { GuildBan } from 'discord.js';
 
-import { deleteActivity } from '@/services/activity';
-import { deleteStats } from '@/services/stats';
-import { deleteDiscordUser } from '@/services/user';
+import { removeBannedDiscordUser } from '@parthenonlab/services';
 
 import { discordUserFooter, log } from '../helpers';
 
@@ -24,13 +22,17 @@ export const onGuildBanAdd = async (guildBan: GuildBan) => {
     footer: discordUserFooter(user.id),
   });
 
-  const removed = [
-    (await deleteActivity(user.id)) && 'activities',
-    (await deleteStats(user.id)) && 'stats',
-    (await deleteDiscordUser(user.id)) && 'users',
-  ].filter(Boolean);
+  const result = await removeBannedDiscordUser(user.id);
 
-  if (!removed.length) return;
+  if (!result) return;
+
+  const removed = [
+    'users',
+    result.activity && 'activities',
+    result.stats && 'stats',
+    result.inventory && 'inventories',
+    result.catches && `catches (${result.catches})`,
+  ].filter(Boolean);
 
   log({
     type: 'accounts',
