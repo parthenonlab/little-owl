@@ -1,16 +1,16 @@
 import {
   ChatInputCommandInteraction,
   SlashCommandBuilder,
-  User,
+  User as DiscordUser,
 } from 'discord.js';
 
-import { UserDocument } from '@parthenonlab/models';
+import { transferCash } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
 import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode, getCurrency } from '@/lib/utils';
-import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
 
-import { reply } from '../helpers';
+import { reply, replyEphemeral } from '../helpers';
 
 const TEXT = {
   DESCRIPTION: `Give ${COPY.CURRENCY.PLURAL} to another user`,
@@ -18,8 +18,15 @@ const TEXT = {
     USER: { NAME: 'user', DESCRIPTION: 'Enter recipient username' },
     AMOUNT: { NAME: 'amount', DESCRIPTION: 'Enter a specific amount to give' },
   },
+  TOO_LOW: `You should give at least 1 ${COPY.CURRENCY.SINGLE}.`,
+  SELF: `You can't give yourself ${COPY.CURRENCY.PLURAL}. ${EMOJIS.GIVE.INVALID}`,
+  NO_CASH: `Sorry, you have no ${COPY.CURRENCY.SINGLE} to give. ${EMOJIS.GIVE.INVALID}`,
+  NOT_ENOUGH: `Sorry, you don't have enough ${COPY.CURRENCY.PLURAL} to give. ${EMOJIS.GIVE.INVALID}`,
+  SUCCESS: (name: string, amount: number, balance: number) =>
+    `You gave ${name} ${formatNumberToCode(amount)} ${getCurrency(amount)}. Your new balance: ${formatNumberToCode(balance)} ${EMOJIS.CURRENCY}`,
 };
 
+/** `/give`: transfer silver from the user to another member. */
 export const Give = {
   data: new SlashCommandBuilder()
     .setName(COPY.COMMAND_NAMES.GIVE)
@@ -40,88 +47,53 @@ export const Give = {
   feature: 'give' as const,
   execute: async (
     interaction: ChatInputCommandInteraction,
-    user: UserDocument,
-    recipient: User,
+    user: User,
+    recipient: DiscordUser,
   ) => {
     const amount =
       Number(interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value) || 0;
 
-    const replies = {
-      invalidNegative: `You should give at least 1 ${COPY.CURRENCY.SINGLE}.`,
-      invalidRecipient: `You can't give yourself ${COPY.CURRENCY.PLURAL}. ${EMOJIS.GIVE.INVALID}`,
-      noPoints: `Sorry, you have no ${COPY.CURRENCY.SINGLE} to give. ${EMOJIS.GIVE.INVALID}`,
-      notEnough: `Sorry, you don't have enough ${COPY.CURRENCY.PLURAL} to give. ${EMOJIS.GIVE.INVALID}`,
-      success: `You gave ${recipient.displayName} ${formatNumberToCode(amount)} ${getCurrency(
-        amount,
-      )}.`,
-    };
-
     if (user.cash < 1) {
-      reply({
-        content: replies.noPoints,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.NO_CASH);
       return;
     }
 
     if (amount < 1) {
-      reply({
-        content: replies.invalidNegative,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.TOO_LOW);
       return;
     }
 
     if (user.cash < amount) {
-      reply({
-        content: replies.notEnough,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.NOT_ENOUGH);
       return;
     }
 
-    if (user.discord_id === recipient.id) {
-      reply({
-        content: replies.invalidRecipient,
-        ephemeral: true,
-        interaction: interaction,
-      });
+    if (interaction.user.id === recipient.id) {
+      await replyEphemeral(interaction, TEXT.SELF);
       return;
     }
 
-    // Take the silver first, so two gives at once can't spend the same silver
-    const sender = await spendDiscordUserCash(interaction.user.id, amount);
+    // One transaction, so two gives at once can't spend the same silver
+    const result = await transferCash(
+      { discord_id: interaction.user.id },
+      { discord_id: recipient.id },
+      amount,
+    );
 
-    if (!sender) {
-      reply({
-        content: replies.notEnough,
-        ephemeral: true,
-        interaction: interaction,
-      });
+    if (result.status === 'insufficient_cash') {
+      await replyEphemeral(interaction, TEXT.NOT_ENOUGH);
       return;
     }
 
-    if (!(await incDiscordUser(recipient.id, 'cash', amount))) {
-      await incDiscordUser(interaction.user.id, 'cash', amount);
-
-      reply({
-        content: COPY.ERROR.GENERIC,
-        ephemeral: true,
-        interaction: interaction,
-      });
+    if (result.status === 'recipient_not_found') {
+      await replyEphemeral(interaction, COPY.ERROR.GENERIC);
       return;
     }
 
-    reply({
-      content: `${replies.success} Your new balance: ${formatNumberToCode(sender.cash)} ${EMOJIS.CURRENCY}`,
-
-      interaction: interaction,
+    await reply({
+      content: TEXT.SUCCESS(recipient.displayName, amount, result.from.cash),
+      interaction,
     });
   },
-  getName: (): string => {
-    return COPY.COMMAND_NAMES.GIVE;
-  },
+  getName: (): string => COPY.COMMAND_NAMES.GIVE,
 };

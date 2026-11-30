@@ -8,7 +8,6 @@ export * from './give';
 export * from './help';
 export * from './inventory';
 export * from './leaderboard';
-export * from './link';
 export * from './points';
 export * from './pokedex';
 export * from './profile';

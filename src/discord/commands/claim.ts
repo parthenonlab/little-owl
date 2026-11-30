@@ -6,16 +6,17 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 
-import { COLORS, CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
-import { logger } from '@/lib/logger';
-import { getActivity, startCooldown } from '@/services/activity';
-import { incDiscordUser } from '@/services/user';
+import { getActivity, incCash, startCooldown } from '@parthenonlab/services';
 
-import { reply } from '../helpers';
+import { COLORS, CONFIG, COPY, ECONOMY, EMOJIS } from '@/constants';
+
+import { replyEphemeral, sendReply } from '../helpers';
 
 const TEXT = {
   NAME: 'claim',
   DESCRIPTION: `Claim your daily ${COPY.CURRENCY.PLURAL}`,
+  ON_COOLDOWN: (next: Date) =>
+    `You already claimed today. Next claim available <t:${Math.floor(next.getTime() / 1000)}:R>.`,
 };
 
 const getTwitchTierBonus = (member: GuildMember): number => {
@@ -29,6 +30,7 @@ const getTwitchTierBonus = (member: GuildMember): number => {
   return 0;
 };
 
+/** `/claim`: pay the daily silver reward, with subscriber and booster bonuses, once per cooldown. */
 export const Claim = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
@@ -59,19 +61,11 @@ export const Claim = {
         const nextClaim = new Date(
           lastUsed.getTime() + ECONOMY.CLAIM.COOLDOWN_MS,
         );
-        reply({
-          content: `You already claimed today. Next claim available <t:${Math.floor(nextClaim.getTime() / 1000)}:R>.`,
-          ephemeral: true,
-          interaction,
-        });
+        await replyEphemeral(interaction, TEXT.ON_COOLDOWN(nextClaim));
         return;
       }
 
-      reply({
-        content: COPY.ERROR.GENERIC,
-        ephemeral: true,
-        interaction,
-      });
+      await replyEphemeral(interaction, COPY.ERROR.GENERIC);
       return;
     }
 
@@ -87,7 +81,7 @@ export const Claim = {
     const total =
       ECONOMY.CLAIM.BASE + twitchBonus + discordSubBonus + nitroBonus;
 
-    await incDiscordUser(interaction.user.id, 'cash', total);
+    await incCash({ discord_id: interaction.user.id }, total);
 
     const lines: string[] = [
       `Base Reward: \`${ECONOMY.CLAIM.BASE}\` ${EMOJIS.CURRENCY}`,
@@ -109,18 +103,7 @@ export const Claim = {
       .setTitle(`${interaction.user.displayName} claimed their daily reward!`)
       .setDescription(lines.join('\n'));
 
-    try {
-      await interaction.reply({ embeds: [embed] });
-    } catch (error) {
-      logger.error(
-        {
-          err: error,
-          command: TEXT.NAME,
-          discordId: interaction.user.id,
-        },
-        'Failed to reply to command',
-      );
-    }
+    await sendReply(interaction, { embeds: [embed] });
   },
   getName: (): string => TEXT.NAME,
 };

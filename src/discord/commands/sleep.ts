@@ -9,20 +9,15 @@ const TEXT = {
   DESCRIPTION: 'Sleep time for Little Owl',
 };
 
+/** `/sleep`: shut the bot down gracefully. Admin server only, always on. */
 export const Sleep = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
     .setDescription(TEXT.DESCRIPTION),
   execute: async (interaction: ChatInputCommandInteraction) => {
-    reply({
-      content: '🦉 Little Owl: Good night!',
-
-      interaction: interaction,
-    });
+    await reply({ content: '🦉 Little Owl: Good night!', interaction });
 
     sleepTime();
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

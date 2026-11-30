@@ -6,12 +6,11 @@ import {
   User,
 } from 'discord.js';
 
-import { COLORS, COPY, EMOJIS } from '@/constants';
-import { logger } from '@/lib/logger';
-import { getActivity, startCooldown } from '@/services/activity';
-import { incDiscordUser } from '@/services/user';
+import { getActivity, incStars, startCooldown } from '@parthenonlab/services';
 
-import { reply } from '../helpers';
+import { COLORS, COPY, EMOJIS } from '@/constants';
+
+import { replyEphemeral, sendReply } from '../helpers';
 
 /** How long a user waits between stars. */
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -20,8 +19,12 @@ const TEXT = {
   NAME: 'star',
   DESCRIPTION: 'Give a star as a form of endorsement',
   OPTIONS: { USER: { NAME: 'user', DESCRIPTION: 'Enter recipient username' } },
+  SELF: `You can't give yourself a star. ${EMOJIS.STAR.INVALID}`,
+  ON_COOLDOWN: (next: Date) =>
+    `You already gave a star today. Next star available <t:${Math.floor(next.getTime() / 1000)}:R>. ${EMOJIS.STAR.INVALID}`,
 };
 
+/** `/star`: give another member a star, once per cooldown. */
 export const Star = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
@@ -37,17 +40,8 @@ export const Star = {
     interaction: ChatInputCommandInteraction,
     recipient: User,
   ) => {
-    const replies = {
-      error: COPY.ERROR.GENERIC,
-      invalidSelf: `You can't give yourself a star. ${EMOJIS.STAR.INVALID}`,
-    };
-
     if (interaction.user.id === recipient.id) {
-      reply({
-        content: replies.invalidSelf,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.SELF);
       return;
     }
 
@@ -68,23 +62,15 @@ export const Star = {
 
       if (lastUsed && now.getTime() - lastUsed.getTime() < COOLDOWN_MS) {
         const nextStar = new Date(lastUsed.getTime() + COOLDOWN_MS);
-        reply({
-          content: `You already gave a star today. Next star available <t:${Math.floor(nextStar.getTime() / 1000)}:R>. ${EMOJIS.STAR.INVALID}`,
-          ephemeral: true,
-          interaction: interaction,
-        });
+        await replyEphemeral(interaction, TEXT.ON_COOLDOWN(nextStar));
         return;
       }
 
-      reply({
-        content: replies.error,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, COPY.ERROR.GENERIC);
       return;
     }
 
-    await incDiscordUser(recipient.id, 'stars', 1);
+    await incStars({ discord_id: recipient.id }, 1);
 
     const botEmbed = new EmbedBuilder()
       .setColor(COLORS.YELLOW as ColorResolvable)
@@ -95,16 +81,7 @@ export const Star = {
         `Endorse a community member by giving them a star! ${EMOJIS.STAR.EMBED}`,
       );
 
-    try {
-      await interaction.reply({ embeds: [botEmbed] });
-    } catch (error) {
-      logger.error(
-        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
-        'Failed to reply to command',
-      );
-    }
+    await sendReply(interaction, { embeds: [botEmbed] });
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };
