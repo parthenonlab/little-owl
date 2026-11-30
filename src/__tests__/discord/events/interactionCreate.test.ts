@@ -1,12 +1,14 @@
 jest.mock('@/discord/helpers', () => ({
+  ...jest.requireActual('@/discord/helpers/reply'),
   handleButtonInteraction: jest.fn(),
   handleCommandInteraction: jest.fn(),
   handleModalInteraction: jest.fn(),
 }));
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
 
-import { Interaction } from 'discord.js';
+import { Interaction, MessageFlags } from 'discord.js';
 
+import { COPY } from '@/constants';
 import { onInteractionCreate } from '@/discord/events/interactionCreate';
 
 import {
@@ -16,10 +18,24 @@ import {
 
 import { logger } from '@/lib/logger';
 
-import { fake } from '../../fixtures';
+import { embedText, fake } from '../../fixtures';
 
-const command = () =>
+/** Reply fields, with `overrides` for the mocks or flags a test checks. */
+const repliable = (
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  isRepliable: () => true,
+  replied: false,
+  deferred: false,
+  reply: jest.fn(),
+  editReply: jest.fn(),
+  followUp: jest.fn(),
+  ...overrides,
+});
+
+const command = (overrides: Record<string, unknown> = {}) =>
   fake<Interaction>({
+    ...repliable(overrides),
     commandName: 'shop',
     user: { id: '42' } as Interaction['user'],
     isChatInputCommand: (() => true) as Interaction['isChatInputCommand'],
@@ -29,8 +45,9 @@ const command = () =>
     isModalSubmit: (() => false) as Interaction['isModalSubmit'],
   } as Partial<Interaction>);
 
-const button = () =>
+const button = (overrides: Record<string, unknown> = {}) =>
   fake<Interaction>({
+    ...repliable(overrides),
     customId: '42:shop:pokeball',
     user: { id: '42' } as Interaction['user'],
     isChatInputCommand: (() => false) as Interaction['isChatInputCommand'],
@@ -78,5 +95,51 @@ describe('onInteractionCreate', () => {
       },
       'Interaction failed',
     );
+  });
+
+  it('replies with a generic error embed when a handler throws', async () => {
+    (handleCommandInteraction as jest.Mock).mockRejectedValue(
+      new Error('boom'),
+    );
+    const reply = jest.fn();
+
+    await onInteractionCreate(command({ reply }));
+
+    expect(embedText(reply)).toBe(COPY.ERROR.GENERIC);
+    expect(reply.mock.calls[0][0].flags).toBe(MessageFlags.Ephemeral);
+  });
+
+  it("edits a deferred command's reply with the error", async () => {
+    (handleCommandInteraction as jest.Mock).mockRejectedValue(
+      new Error('boom'),
+    );
+    const editReply = jest.fn();
+
+    await onInteractionCreate(command({ deferred: true, editReply }));
+
+    expect(embedText(editReply)).toBe(COPY.ERROR.GENERIC);
+  });
+
+  it('follows up when the handler already replied', async () => {
+    (handleCommandInteraction as jest.Mock).mockRejectedValue(
+      new Error('boom'),
+    );
+    const followUp = jest.fn();
+
+    await onInteractionCreate(command({ replied: true, followUp }));
+
+    expect(embedText(followUp)).toBe(COPY.ERROR.GENERIC);
+    expect(followUp.mock.calls[0][0].flags).toBe(MessageFlags.Ephemeral);
+  });
+
+  it('follows up on a deferred button, so its message is kept', async () => {
+    (handleButtonInteraction as jest.Mock).mockRejectedValue(new Error('boom'));
+    const editReply = jest.fn();
+    const followUp = jest.fn();
+
+    await onInteractionCreate(button({ deferred: true, editReply, followUp }));
+
+    expect(editReply).not.toHaveBeenCalled();
+    expect(embedText(followUp)).toBe(COPY.ERROR.GENERIC);
   });
 });

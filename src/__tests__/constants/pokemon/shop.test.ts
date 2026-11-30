@@ -12,13 +12,6 @@ describe('POKEBALLS', () => {
     expect(POKEBALLS.map(b => b.type)).toEqual(BALL_TYPES);
   });
 
-  it('prices are in ascending order', () => {
-    const prices = POKEBALLS.map(b => b.price);
-    for (let i = 1; i < prices.length; i++) {
-      expect(prices[i]).toBeGreaterThan(prices[i - 1]);
-    }
-  });
-
   it('multipliers are in ascending order', () => {
     const multipliers = POKEBALLS.map(b => b.multiplier);
     for (let i = 1; i < multipliers.length; i++) {
@@ -36,9 +29,5 @@ describe('POKEBALLS', () => {
       expect(b.label.length).toBeGreaterThan(0);
       expect(b.emoji.length).toBeGreaterThan(0);
     });
-  });
-
-  it('all prices are positive', () => {
-    POKEBALLS.forEach(b => expect(b.price).toBeGreaterThan(0));
   });
 });

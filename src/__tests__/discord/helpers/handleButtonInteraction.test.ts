@@ -2,6 +2,7 @@ jest.mock('@/discord/commands', () => ({
   Explore: {
     getName: () => 'explore',
     feature: 'explore',
+    onInvalidClick: jest.fn(),
     onRunClick: jest.fn(),
     onUseClick: jest.fn(),
   },
@@ -15,15 +16,18 @@ jest.mock('@/discord/commands', () => ({
 jest.mock('@/discord/helpers/checkFeatureEnabled', () => ({
   checkFeatureEnabled: jest.fn(),
 }));
-jest.mock('@/services/user', () => ({ findOrCreateDiscordUser: jest.fn() }));
+jest.mock('@parthenonlab/services', () => ({
+  findOrCreateDiscordUser: jest.fn(),
+}));
 jest.mock('@/state/settings', () => ({ isFeatureEnabled: jest.fn() }));
 
 import { ButtonInteraction } from 'discord.js';
 
+import { findOrCreateDiscordUser } from '@parthenonlab/services';
+
 import { Explore, Inventory, Shop } from '@/discord/commands';
 import { checkFeatureEnabled } from '@/discord/helpers/checkFeatureEnabled';
 import { handleButtonInteraction } from '@/discord/helpers/handleButtonInteraction';
-import { findOrCreateDiscordUser } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
 
 import { fake } from '../../fixtures';
@@ -35,7 +39,6 @@ const button = (customId: string) =>
   fake<ButtonInteraction>({
     customId,
     user: { id: '42', bot: false } as ButtonInteraction['user'],
-    update: jest.fn() as unknown as ButtonInteraction['update'],
   });
 
 describe('handleButtonInteraction', () => {
@@ -60,13 +63,13 @@ describe('handleButtonInteraction', () => {
     it.each([
       ['42:explore:run', Explore.onRunClick],
       ['42:explore:pokeball', Explore.onUseClick],
-    ])('removes the buttons on %s when explore is off', async (id, handler) => {
+    ])('marks %s invalid when explore is off', async (id, handler) => {
       isEnabled.mockReturnValue(false);
       const interaction = button(id);
 
       await handleButtonInteraction(interaction);
 
-      expect(interaction.update).toHaveBeenCalledWith({ components: [] });
+      expect(Explore.onInvalidClick).toHaveBeenCalledWith(interaction);
       expect(handler).not.toHaveBeenCalled();
     });
   });

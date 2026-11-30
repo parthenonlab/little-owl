@@ -1,34 +1,50 @@
 jest.mock('@/discord/helpers', () => ({
+  ...jest.requireActual('@/discord/helpers/hasSubscriberRole'),
   ...jest.requireActual('@/discord/helpers/logFooters'),
+  findOrCreateMemberUser: jest.fn(),
   log: jest.fn(),
 }));
-jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
-jest.mock('@/services/user', () => ({ setDiscordUser: jest.fn() }));
+jest.mock('@parthenonlab/services', () => ({
+  setDiscordAccount: jest.fn(),
+  setSubscriber: jest.fn(),
+}));
 
-import { Collection, GuildMember, PartialGuildMember } from 'discord.js';
+import { Collection, GuildMember, PartialGuildMember, Role } from 'discord.js';
+
+import { setDiscordAccount, setSubscriber } from '@parthenonlab/services';
 
 import { CONFIG } from '@/constants';
 import { onGuildMemberUpdate } from '@/discord/events/guildMemberUpdate';
-import { log } from '@/discord/helpers';
-import { setDiscordUser } from '@/services/user';
+import { findOrCreateMemberUser, log } from '@/discord/helpers';
 
 import { fake } from '../../fixtures';
+
+const roles = (roleIds: string[]) =>
+  fake<GuildMember['roles']>({
+    cache: new Collection(roleIds.map(id => [id, fake<Role>({ id })])),
+  });
 
 const member = ({
   nickname = null,
   roleIds = [],
-  partial = false,
-}: { nickname?: string | null; roleIds?: string[]; partial?: boolean } = {}) =>
+}: { nickname?: string | null; roleIds?: string[] } = {}) =>
   fake<GuildMember>({
     id: '42',
-    partial: partial as false,
+    partial: false,
     nickname,
-    user: { username: 'owlfan' } as GuildMember['user'],
+    displayName: nickname ?? 'Owl Fan',
+    user: {
+      id: '42',
+      username: 'owlfan',
+      displayName: 'Owl Fan',
+    } as GuildMember['user'],
     displayAvatarURL: () => 'avatar.png',
-    roles: {
-      cache: new Collection(roleIds.map(id => [id, { id }])),
-    } as unknown as GuildMember['roles'],
+    roles: roles(roleIds),
   });
+
+/** An old member that wasn't cached: no nickname or roles to compare. */
+const partialMember = () =>
+  fake<PartialGuildMember>({ id: '42', partial: true, roles: roles([]) });
 
 const descriptions = () =>
   (log as jest.Mock).mock.calls.map(([props]) => props.description);
@@ -47,7 +63,8 @@ describe('onGuildMemberUpdate', () => {
     expect(descriptions()).toEqual([
       'owlfan changed their nickname from Owl to Hoot.',
     ]);
-    expect(setDiscordUser).not.toHaveBeenCalled();
+    expect(setDiscordAccount).toHaveBeenCalledWith('42', { name: 'Hoot' });
+    expect(setSubscriber).not.toHaveBeenCalled();
   });
 
   it('shows (none) when a nickname is added or cleared', async () => {
@@ -58,28 +75,41 @@ describe('onGuildMemberUpdate', () => {
     ]);
   });
 
-  it('logs and saves a gained subscriber role', async () => {
-    await onGuildMemberUpdate(member(), member({ roleIds: [SUB_ROLE] }));
+  it('saves the display name when the nickname is cleared', async () => {
+    await onGuildMemberUpdate(member({ nickname: 'Hoot' }), member());
 
-    expect(descriptions()).toEqual(['owlfan has gained the subscriber role.']);
-    expect(setDiscordUser).toHaveBeenCalledWith('42', { subscriber: true });
+    expect(setDiscordAccount).toHaveBeenCalledWith('42', { name: 'Owl Fan' });
   });
 
-  it('logs and saves a lost subscriber role', async () => {
+  it('logs a gained subscriber role and saves it, creating the user if needed', async () => {
+    const newMember = member({ roleIds: [SUB_ROLE] });
+
+    await onGuildMemberUpdate(member(), newMember);
+
+    expect(descriptions()).toEqual(['owlfan has gained the subscriber role.']);
+    expect(findOrCreateMemberUser).toHaveBeenCalledWith(
+      newMember.user,
+      newMember,
+    );
+    expect(setSubscriber).not.toHaveBeenCalled();
+  });
+
+  it('logs and saves a lost subscriber role without creating a user', async () => {
     await onGuildMemberUpdate(member({ roleIds: [SUB_ROLE] }), member());
 
     expect(descriptions()).toEqual(['owlfan has lost the subscriber role.']);
-    expect(setDiscordUser).toHaveBeenCalledWith('42', { subscriber: false });
+    expect(findOrCreateMemberUser).not.toHaveBeenCalled();
+    expect(setSubscriber).toHaveBeenCalledWith({ discord_id: '42' }, false);
   });
 
   it('does not log when the old member was not cached, but still saves', async () => {
     await onGuildMemberUpdate(
-      member({ partial: true }) as unknown as PartialGuildMember,
+      partialMember(),
       member({ nickname: 'Hoot', roleIds: [SUB_ROLE] }),
     );
 
     expect(log).not.toHaveBeenCalled();
-    expect(setDiscordUser).toHaveBeenCalledWith('42', { subscriber: true });
+    expect(findOrCreateMemberUser).toHaveBeenCalled();
   });
 
   it('does nothing when neither changed', async () => {
@@ -89,6 +119,7 @@ describe('onGuildMemberUpdate', () => {
     );
 
     expect(log).not.toHaveBeenCalled();
-    expect(setDiscordUser).not.toHaveBeenCalled();
+    expect(findOrCreateMemberUser).not.toHaveBeenCalled();
+    expect(setSubscriber).not.toHaveBeenCalled();
   });
 });

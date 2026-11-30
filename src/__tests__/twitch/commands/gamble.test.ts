@@ -1,34 +1,30 @@
 jest.mock('@/lib/utils', () => ({
   ...jest.requireActual('@/lib/utils'),
-  weightedRandom: jest.fn(),
+  rollGamble: jest.fn(),
 }));
-jest.mock('@/services/activity', () => ({ updateActivity: jest.fn() }));
-jest.mock('@/services/stats', () => ({ updateGambleStats: jest.fn() }));
-jest.mock('@/services/user', () => ({
-  incTwitchUser: jest.fn(),
-  spendTwitchUserCash: jest.fn(),
+jest.mock('@parthenonlab/services', () => ({
+  incCash: jest.fn(),
+  recordGamble: jest.fn(),
+  setLastUsed: jest.fn(),
 }));
 jest.mock('@/twitch/helpers/say', () => ({ say: jest.fn() }));
 jest.mock('@/services/settings', () => ({
   setFeature: jest.fn(() => Promise.resolve({})),
 }));
 
-import { UserDocument } from '@parthenonlab/models';
+import { incCash, recordGamble, setLastUsed } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
-import { weightedRandom } from '@/lib/utils';
-import { incTwitchUser, spendTwitchUserCash } from '@/services/user';
+import { rollGamble } from '@/lib/utils';
 import { resetSettings, setFeatureEnabled } from '@/state/settings';
 import { onGamble } from '@/twitch/commands/gamble';
 import { say } from '@/twitch/helpers/say';
 
 import { fake } from '../../fixtures';
 
-const user = fake<UserDocument>({
-  twitch_id: '123',
-  twitch_username: 'owlfan',
-  discord_id: null,
-  cash: 100,
-});
+const twitch = { id: '123', username: 'owlfan', cumulative_months: 0 };
+
+const user = fake<User>({ twitch, cash: 100 });
 
 describe('onGamble', () => {
   beforeEach(async () => {
@@ -38,35 +34,60 @@ describe('onGamble', () => {
   });
 
   it('takes the wager before rolling', async () => {
-    (spendTwitchUserCash as jest.Mock).mockResolvedValue({ cash: 60 });
-    (weightedRandom as jest.Mock).mockReturnValue('loss');
+    (incCash as jest.Mock).mockResolvedValue({ cash: 60 });
+    (rollGamble as jest.Mock).mockReturnValue(false);
 
     await onGamble(user, ['40']);
 
-    expect(spendTwitchUserCash).toHaveBeenCalledWith('123', 40);
-    expect(incTwitchUser).not.toHaveBeenCalled();
+    expect(incCash).toHaveBeenCalledTimes(1);
+    expect(incCash).toHaveBeenCalledWith({ twitch_id: '123' }, -40);
     expect(say).toHaveBeenCalledWith(expect.stringContaining('balance: 60'));
   });
 
   it('pays back twice the wager on a win', async () => {
-    (spendTwitchUserCash as jest.Mock).mockResolvedValue({ cash: 60 });
-    (incTwitchUser as jest.Mock).mockResolvedValue({ cash: 140 });
-    (weightedRandom as jest.Mock).mockReturnValue('win');
+    (incCash as jest.Mock)
+      .mockResolvedValueOnce({ cash: 60 })
+      .mockResolvedValueOnce({ cash: 140 });
+    (rollGamble as jest.Mock).mockReturnValue(true);
 
     await onGamble(user, ['40']);
 
-    expect(incTwitchUser).toHaveBeenCalledWith('123', 'cash', 80);
+    expect(incCash).toHaveBeenLastCalledWith({ twitch_id: '123' }, 80);
     expect(say).toHaveBeenCalledWith(expect.stringContaining('balance: 140'));
   });
 
   it('does not roll when the wager can no longer be covered', async () => {
-    (spendTwitchUserCash as jest.Mock).mockResolvedValue(null);
+    (incCash as jest.Mock).mockResolvedValue(null);
 
     await onGamble(user, ['40']);
 
-    expect(weightedRandom).not.toHaveBeenCalled();
+    expect(rollGamble).not.toHaveBeenCalled();
     expect(say).toHaveBeenCalledWith(
       expect.stringContaining("don't have enough"),
     );
+  });
+
+  it('records stats and activity only for users with Discord linked', async () => {
+    (incCash as jest.Mock).mockResolvedValue({ cash: 60 });
+    (rollGamble as jest.Mock).mockReturnValue(false);
+
+    await onGamble(user, ['40']);
+
+    expect(recordGamble).not.toHaveBeenCalled();
+
+    await onGamble(
+      fake<User>({
+        twitch,
+        discord: { id: '42', username: 'owlfan', name: 'Owl Fan' },
+        cash: 100,
+      }),
+      ['40'],
+    );
+
+    expect(recordGamble).toHaveBeenCalledWith('42', {
+      won: false,
+      wager: 40,
+    });
+    expect(setLastUsed).toHaveBeenCalledWith('42', 'gamble');
   });
 });

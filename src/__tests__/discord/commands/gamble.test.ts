@@ -1,35 +1,44 @@
-jest.mock('@/discord/helpers', () => ({ reply: jest.fn() }));
+jest.mock('@/discord/helpers', () =>
+  jest.requireActual('../../fixtures').replyMocks(),
+);
+jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
 jest.mock('@/lib/utils', () => ({
   ...jest.requireActual('@/lib/utils'),
-  weightedRandom: jest.fn(),
+  rollGamble: jest.fn(),
 }));
-jest.mock('@/services/activity', () => ({ updateActivity: jest.fn() }));
-jest.mock('@/services/stats', () => ({ updateGambleStats: jest.fn() }));
-jest.mock('@/services/user', () => ({
-  incDiscordUser: jest.fn(),
-  spendDiscordUserCash: jest.fn(),
+jest.mock('@parthenonlab/services', () => ({
+  incCash: jest.fn(),
+  recordGamble: jest.fn(),
+  setLastUsed: jest.fn(),
 }));
 
-import { ChatInputCommandInteraction } from 'discord.js';
+import {
+  ChatInputCommandInteraction,
+  CommandInteractionOption,
+} from 'discord.js';
 
-import { UserDocument } from '@parthenonlab/models';
+import { incCash, recordGamble } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
 import { Gamble } from '@/discord/commands/gamble';
 import { reply } from '@/discord/helpers';
-import { weightedRandom } from '@/lib/utils';
-import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
+import { logger } from '@/lib/logger';
+import { rollGamble } from '@/lib/utils';
 
 import { fake } from '../../fixtures';
 
 const makeInteraction = (amount: string) =>
   fake<ChatInputCommandInteraction>({
     user: { id: '42' } as ChatInputCommandInteraction['user'],
-    options: {
-      get: () => ({ value: amount }),
-    } as unknown as ChatInputCommandInteraction['options'],
+    options: fake<ChatInputCommandInteraction['options']>({
+      get: () => fake<CommandInteractionOption>({ value: amount }),
+    }),
   });
 
-const user = fake<UserDocument>({ discord_id: '42', cash: 100 });
+const user = fake<User>({
+  discord: { id: '42', username: 'athena', name: 'Athena' },
+  cash: 100,
+});
 const replyContent = () => (reply as jest.Mock).mock.calls[0][0].content;
 
 describe('Gamble', () => {
@@ -39,27 +48,45 @@ describe('Gamble', () => {
     await Gamble.execute(makeInteraction(amount), user);
 
     expect(replyContent()).toBe('Enter a specific amount, "all", or "half".');
-    expect(spendDiscordUserCash).not.toHaveBeenCalled();
+    expect(incCash).not.toHaveBeenCalled();
   });
 
   it('takes the wager, then pays back twice the wager on a win', async () => {
-    (spendDiscordUserCash as jest.Mock).mockResolvedValue({ cash: 60 });
-    (incDiscordUser as jest.Mock).mockResolvedValue({ cash: 140 });
-    (weightedRandom as jest.Mock).mockReturnValue('win');
+    (incCash as jest.Mock)
+      .mockResolvedValueOnce({ cash: 60 })
+      .mockResolvedValueOnce({ cash: 140 });
+    (rollGamble as jest.Mock).mockReturnValue(true);
 
     await Gamble.execute(makeInteraction('40'), user);
 
-    expect(spendDiscordUserCash).toHaveBeenCalledWith('42', 40);
-    expect(incDiscordUser).toHaveBeenCalledWith('42', 'cash', 80);
+    expect(incCash).toHaveBeenNthCalledWith(1, { discord_id: '42' }, -40);
+    expect(incCash).toHaveBeenNthCalledWith(2, { discord_id: '42' }, 80);
     expect(replyContent()).toContain('`140`');
   });
 
+  it('logs a failed stats save without an error reply', async () => {
+    (incCash as jest.Mock).mockResolvedValue({ cash: 60 });
+    (rollGamble as jest.Mock).mockReturnValue(false);
+    (recordGamble as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+
+    await expect(
+      Gamble.execute(makeInteraction('40'), user),
+    ).resolves.toBeUndefined();
+
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect(replyContent()).toContain('You lost');
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ discordId: '42' }),
+      'Failed to save gamble stats',
+    );
+  });
+
   it('wagers the whole balance for "all"', async () => {
-    (spendDiscordUserCash as jest.Mock).mockResolvedValue({ cash: 0 });
-    (weightedRandom as jest.Mock).mockReturnValue('loss');
+    (incCash as jest.Mock).mockResolvedValue({ cash: 0 });
+    (rollGamble as jest.Mock).mockReturnValue(false);
 
     await Gamble.execute(makeInteraction('all'), user);
 
-    expect(spendDiscordUserCash).toHaveBeenCalledWith('42', 100);
+    expect(incCash).toHaveBeenCalledWith({ discord_id: '42' }, -100);
   });
 });

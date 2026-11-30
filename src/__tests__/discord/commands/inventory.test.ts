@@ -1,41 +1,37 @@
-jest.mock('@/discord/helpers', () => ({
-  getTotalBalls: jest.fn(),
-  getUpgradePrice: jest.requireActual('@/discord/helpers/getUpgradePrice')
-    .getUpgradePrice,
-  reply: jest.fn(),
-}));
-jest.mock('@/services/inventory', () => ({
+jest.mock('@/discord/helpers', () =>
+  jest.requireActual('../../fixtures').replyMocks(),
+);
+jest.mock('@parthenonlab/services', () => ({
+  buyInventoryUpgrade: jest.fn(),
   findOrCreateInventory: jest.fn(),
-  incInventoryCapacity: jest.fn(),
-}));
-jest.mock('@/services/user', () => ({
-  incDiscordUser: jest.fn(),
-  spendDiscordUserCash: jest.fn(),
 }));
 
-import { ButtonInteraction, MessageFlags } from 'discord.js';
+import { ButtonInteraction } from 'discord.js';
 
-import { UserDocument } from '@parthenonlab/models';
-
-import { INVENTORY } from '@/constants/pokemon';
-import { Inventory } from '@/discord/commands/inventory';
+import { INVENTORY } from '@parthenonlab/core';
 
 import {
+  buyInventoryUpgrade,
   findOrCreateInventory,
-  incInventoryCapacity,
-} from '@/services/inventory';
+} from '@parthenonlab/services';
 
-import { incDiscordUser, spendDiscordUserCash } from '@/services/user';
+import { User } from '@parthenonlab/types';
+
+import { COPY } from '@/constants';
+import { Inventory } from '@/discord/commands/inventory';
+import { replyEphemeral } from '@/discord/helpers';
 
 import { fake } from '../../fixtures';
 
 const makeInteraction = () =>
   fake<ButtonInteraction>({
     user: { id: '42' } as ButtonInteraction['user'],
-    reply: jest.fn(),
   });
 
-const user = fake<UserDocument>({ discord_id: '42', cash: 1_000_000 });
+const user = fake<User>({
+  discord: { id: '42', username: 'athena', name: 'Athena' },
+  cash: 1_000_000,
+});
 
 describe('Inventory.onUpgradeClick', () => {
   beforeEach(() => {
@@ -50,23 +46,41 @@ describe('Inventory.onUpgradeClick', () => {
 
     await Inventory.onUpgradeClick(interaction, user);
 
-    expect(interaction.reply).toHaveBeenCalledWith({
-      content: 'Your inventory is already at max capacity.',
-      flags: MessageFlags.Ephemeral,
-    });
-    expect(spendDiscordUserCash).not.toHaveBeenCalled();
-    expect(incInventoryCapacity).not.toHaveBeenCalled();
+    expect(replyEphemeral).toHaveBeenCalledWith(
+      interaction,
+      'Your inventory is already at max capacity.',
+    );
+    expect(buyInventoryUpgrade).not.toHaveBeenCalled();
   });
 
-  it('refunds when another upgrade changed the capacity first', async () => {
+  it('buys the upgrade priced for the current capacity', async () => {
     (findOrCreateInventory as jest.Mock).mockResolvedValue({ capacity: 29 });
-    (spendDiscordUserCash as jest.Mock).mockResolvedValue({ cash: 0 });
-    (incInventoryCapacity as jest.Mock).mockResolvedValue(null);
+    (buyInventoryUpgrade as jest.Mock).mockResolvedValue({
+      status: 'insufficient_cash',
+    });
     const interaction = makeInteraction();
 
     await Inventory.onUpgradeClick(interaction, user);
 
-    expect(incInventoryCapacity).toHaveBeenCalledWith('42', 29);
-    expect(incDiscordUser).toHaveBeenCalledWith('42', 'cash', 1500);
+    expect(buyInventoryUpgrade).toHaveBeenCalledWith('42', 29);
+    expect(replyEphemeral).toHaveBeenCalledWith(
+      interaction,
+      `You don't have enough silver coins to upgrade your inventory.`,
+    );
+  });
+
+  it('replies with an error when another upgrade changed the capacity first', async () => {
+    (findOrCreateInventory as jest.Mock).mockResolvedValue({ capacity: 29 });
+    (buyInventoryUpgrade as jest.Mock).mockResolvedValue({
+      status: 'capacity_changed',
+    });
+    const interaction = makeInteraction();
+
+    await Inventory.onUpgradeClick(interaction, user);
+
+    expect(replyEphemeral).toHaveBeenCalledWith(
+      interaction,
+      COPY.ERROR.GENERIC,
+    );
   });
 });

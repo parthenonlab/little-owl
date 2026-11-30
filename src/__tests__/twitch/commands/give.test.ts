@@ -1,29 +1,24 @@
-jest.mock('@/services/user', () => ({
-  incTwitchUser: jest.fn(),
-  spendTwitchUserCash: jest.fn(),
-}));
+jest.mock('@parthenonlab/services', () => ({ transferCash: jest.fn() }));
 jest.mock('@/twitch/helpers/say', () => ({ say: jest.fn() }));
 jest.mock('@/services/settings', () => ({
   setFeature: jest.fn(() => Promise.resolve({})),
 }));
 
-import { UserDocument } from '@parthenonlab/models';
+import { transferCash } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
-import { incTwitchUser, spendTwitchUserCash } from '@/services/user';
 import { resetSettings, setFeatureEnabled } from '@/state/settings';
 import { onGive } from '@/twitch/commands/give';
 import { say } from '@/twitch/helpers/say';
 
 import { fake } from '../../fixtures';
 
-const sender = fake<UserDocument>({
-  twitch_id: '123',
-  twitch_username: 'owlfan',
+const sender = fake<User>({
+  twitch: { id: '123', username: 'owlfan', cumulative_months: 0 },
   cash: 100,
 });
-const recipient = fake<UserDocument>({
-  twitch_id: '456',
-  twitch_username: 'friend',
+const recipient = fake<User>({
+  twitch: { id: '456', username: 'friend', cumulative_months: 0 },
 });
 
 describe('onGive', () => {
@@ -33,23 +28,26 @@ describe('onGive', () => {
     await setFeatureEnabled('give', true);
   });
 
-  it('takes from the sender before crediting the recipient', async () => {
-    (spendTwitchUserCash as jest.Mock).mockResolvedValue({ cash: 70 });
-    (incTwitchUser as jest.Mock).mockResolvedValue({});
+  it('transfers from the sender to the recipient', async () => {
+    (transferCash as jest.Mock).mockResolvedValue({ status: 'transferred' });
 
     await onGive(sender, recipient, 30);
 
-    expect(spendTwitchUserCash).toHaveBeenCalledWith('123', 30);
-    expect(incTwitchUser).toHaveBeenCalledWith('456', 'cash', 30);
+    expect(transferCash).toHaveBeenCalledWith(
+      { twitch_id: '123' },
+      { twitch_id: '456' },
+      30,
+    );
     expect(say).toHaveBeenCalledWith('owlfan gave 30 silver coins to friend');
   });
 
-  it('does not credit anyone when the sender no longer has enough', async () => {
-    (spendTwitchUserCash as jest.Mock).mockResolvedValue(null);
+  it('tells the sender when they no longer have enough', async () => {
+    (transferCash as jest.Mock).mockResolvedValue({
+      status: 'insufficient_cash',
+    });
 
     await onGive(sender, recipient, 30);
 
-    expect(incTwitchUser).not.toHaveBeenCalled();
     expect(say).toHaveBeenCalledWith(
       expect.stringContaining("don't have enough"),
     );
@@ -58,17 +56,17 @@ describe('onGive', () => {
   it('ignores users giving to themselves', async () => {
     await onGive(sender, sender, 30);
 
-    expect(spendTwitchUserCash).not.toHaveBeenCalled();
+    expect(transferCash).not.toHaveBeenCalled();
     expect(say).not.toHaveBeenCalled();
   });
 
-  it('refunds the sender when the credit fails', async () => {
-    (spendTwitchUserCash as jest.Mock).mockResolvedValue({ cash: 70 });
-    (incTwitchUser as jest.Mock).mockResolvedValueOnce(null);
+  it('says nothing when the recipient is gone', async () => {
+    (transferCash as jest.Mock).mockResolvedValue({
+      status: 'recipient_not_found',
+    });
 
     await onGive(sender, recipient, 30);
 
-    expect(incTwitchUser).toHaveBeenLastCalledWith('123', 'cash', 30);
     expect(say).not.toHaveBeenCalled();
   });
 });

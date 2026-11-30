@@ -2,44 +2,40 @@ jest.mock('@/discord/helpers', () => ({
   ...jest.requireActual('@/discord/helpers/logFooters'),
   log: jest.fn(),
 }));
-jest.mock('@/services/activity', () => ({ deleteActivity: jest.fn() }));
-jest.mock('@/services/stats', () => ({ deleteStats: jest.fn() }));
-jest.mock('@/services/user', () => ({ deleteDiscordUser: jest.fn() }));
+jest.mock('@parthenonlab/services', () => ({
+  removeBannedDiscordUser: jest.fn(),
+}));
 
 import { GuildBan } from 'discord.js';
 
+import { removeBannedDiscordUser } from '@parthenonlab/services';
+
 import { onGuildBanAdd } from '@/discord/events/guildBanAdd';
 import { log } from '@/discord/helpers';
-import { deleteActivity } from '@/services/activity';
-import { deleteStats } from '@/services/stats';
-import { deleteDiscordUser } from '@/services/user';
 
 import { fake } from '../../fixtures';
 
 const ban = (reason: string | null = null) =>
   fake<GuildBan>({
     reason,
-    user: {
+    user: fake<GuildBan['user']>({
       id: '42',
       username: 'troll',
       displayName: 'Troll',
       displayAvatarURL: () => 'avatar.png',
-    } as unknown as GuildBan['user'],
+    }),
   });
 
 const calls = () => (log as jest.Mock).mock.calls.map(([props]) => props);
 
-const removed = (activity: boolean, stats: boolean, user: boolean) => {
-  (deleteActivity as jest.Mock).mockResolvedValue(activity ? {} : null);
-  (deleteStats as jest.Mock).mockResolvedValue(stats ? {} : null);
-  (deleteDiscordUser as jest.Mock).mockResolvedValue(user ? {} : null);
-};
+const removed = (result: object | null) =>
+  (removeBannedDiscordUser as jest.Mock).mockResolvedValue(result);
 
 describe('onGuildBanAdd', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('logs the ban as Discord moderation with the reason', async () => {
-    removed(false, false, false);
+    removed(null);
 
     await onGuildBanAdd(ban('spam'));
 
@@ -51,17 +47,21 @@ describe('onGuildBanAdd', () => {
   });
 
   it('deletes all records for the user', async () => {
-    removed(true, true, true);
+    removed(null);
 
     await onGuildBanAdd(ban());
 
-    expect(deleteActivity).toHaveBeenCalledWith('42');
-    expect(deleteStats).toHaveBeenCalledWith('42');
-    expect(deleteDiscordUser).toHaveBeenCalledWith('42');
+    expect(removeBannedDiscordUser).toHaveBeenCalledWith('42');
   });
 
   it('logs one accounts embed listing only the removed records', async () => {
-    removed(true, false, true);
+    removed({
+      user: {},
+      activity: {},
+      stats: null,
+      inventory: {},
+      catches: 3,
+    });
 
     await onGuildBanAdd(ban());
 
@@ -69,12 +69,12 @@ describe('onGuildBanAdd', () => {
     expect(calls()[1]).toMatchObject({
       type: 'accounts',
       description:
-        'Records for troll have been removed from: activities, users.',
+        'Records for troll have been removed from: users, activities, inventories, catches (3).',
     });
   });
 
   it('skips the accounts embed when the user had no records', async () => {
-    removed(false, false, false);
+    removed(null);
 
     await onGuildBanAdd(ban());
 

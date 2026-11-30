@@ -44,13 +44,12 @@ describe('token service', () => {
       await expect(getTwitchToken('123')).resolves.toBeNull();
     });
 
-    it('logs and returns null on error', async () => {
+    it('throws on a database error', async () => {
       findOne.mockReturnValue({
         lean: jest.fn().mockRejectedValue(new Error('boom')),
       });
 
-      await expect(getTwitchToken('123')).resolves.toBeNull();
-      expect(logger.error).toHaveBeenCalled();
+      await expect(getTwitchToken('123')).rejects.toThrow('boom');
     });
   });
 
