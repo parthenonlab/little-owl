@@ -1,3 +1,5 @@
+import { formatNumberToString } from '@parthenonlab/core';
+
 /**
  * Formats a number as a locale string wrapped in backtick code formatting.
  *
@@ -5,5 +7,5 @@
  * @returns The number formatted with US locale separators, wrapped in backticks.
  */
 export const formatNumberToCode = (n: number): string => {
-  return `\`${n.toLocaleString('en-US')}\``;
+  return `\`${formatNumberToString(n)}\``;
 };
