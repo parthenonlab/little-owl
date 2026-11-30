@@ -5,8 +5,19 @@
 - [nvm](https://github.com/nvm-sh/nvm) and [yarn](https://classic.yarnpkg.com/)
 - Node.js from `.nvmrc` (run `nvm use`). `yarn install` refuses to run on Node versions below 26 (`engines` in `package.json`).
 - Access to the MongoDB cluster, the Discord application, and the Twitch application (ask Athena)
+- A GitHub personal access token with `read:packages`, for the private `@parthenonlab/*` packages
+- A MongoDB replica set: shared operations like `/give`, buying and catching run in transactions. Every MongoDB Atlas cluster is one; for a local `mongod`, start it with `--replSet` and run `rs.initiate()` once
 
 ## Install
+
+The `@parthenonlab/*` packages (from the [delphi](https://github.com/parthenonlab/delphi) repo) are published to GitHub Packages. Create a `.npmrc` in the project root (it's gitignored) with your token:
+
+```
+@parthenonlab:registry=https://npm.pkg.github.com/
+//npm.pkg.github.com/:_authToken=<your token>
+```
+
+Then install:
 
 ```bash
 git clone git@github.com:devthena/little-owl.git
@@ -18,7 +29,7 @@ yarn install
 
 ## Environment Variables
 
-Create a `.env` file in the project root. Ask Athena for the values.
+Create a `.env` file in the project root. Ask Athena for the values. It's loaded with Node's built-in `process.loadEnvFile()`, so the bot won't start without it; on a server, start the bot from the project root.
 
 ### MongoDB
 
@@ -53,9 +64,9 @@ Discord channel and role IDs are not environment variables. They are hardcoded i
 
 Features are stored in the `settings` collection, not in `.env`. Each database (production and staging) has its own settings.
 
-The first time the bot starts against a database without settings, it creates them: each feature is on if its `FEATURE_{NAME}=true` variable is set (e.g. `FEATURE_GAMBLE`, `FEATURE_8BALL`), and `live_alert` starts on. After that, the `FEATURE_*` variables are ignored. A feature missing from the stored settings is off.
+A feature missing from the stored settings is off. Against a new database, the bot creates empty settings on first start, so every feature starts off until it's turned on.
 
-To view or change features, use `/settings view` and `/settings toggle` in the admin server. Changes apply immediately, without a restart. The command is registered with the other admin server commands, so run `yarn dev:register` after pulling it for the first time.
+To view or change features, use `/settings view` and `/settings toggle` in the admin server. Changes apply immediately, without a restart. The command is registered with the other admin server commands, so run `yarn discord:register` after pulling it for the first time.
 
 ## First Run
 
