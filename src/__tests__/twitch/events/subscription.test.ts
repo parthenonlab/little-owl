@@ -1,13 +1,17 @@
 jest.mock('@/discord/helpers', () => ({ log: jest.fn() }));
-jest.mock('@/services/user', () => ({
+jest.mock('@parthenonlab/services', () => ({
   findOrCreateTwitchUser: jest.fn(),
-  setTwitchUser: jest.fn(),
+  setTwitchAccount: jest.fn(),
 }));
 
 import { EventSubChannelChatSubNotificationEvent } from '@twurple/eventsub-base';
 
+import {
+  findOrCreateTwitchUser,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
 import { log } from '@/discord/helpers';
-import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 import { onSubscription } from '@/twitch/events/subscription';
 
 import { fake } from '../../fixtures';
@@ -23,7 +27,9 @@ describe('onSubscription', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('logs the sub', async () => {
-    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue({ sub_months: 0 });
+    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue({
+      twitch: { id: '123', username: 'owlfan', cumulative_months: 0 },
+    });
 
     await onSubscription(EVENT);
 
@@ -32,28 +38,29 @@ describe('onSubscription', () => {
     );
   });
 
-  it('creates the user and sets sub_months to 1 when they had none', async () => {
-    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue({ sub_months: 0 });
+  it('creates the user and sets cumulative months to 1 when they had none', async () => {
+    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue({
+      twitch: { id: '123', username: 'owlfan', cumulative_months: 0 },
+    });
 
     await onSubscription(EVENT);
 
-    expect(findOrCreateTwitchUser).toHaveBeenCalledWith('123', 'owlfan');
-    expect(setTwitchUser).toHaveBeenCalledWith('123', { sub_months: 1 });
+    expect(findOrCreateTwitchUser).toHaveBeenCalledWith({
+      id: '123',
+      username: 'owlfan',
+    });
+    expect(setTwitchAccount).toHaveBeenCalledWith('123', {
+      cumulative_months: 1,
+    });
   });
 
-  it('keeps existing sub_months for returning subscribers', async () => {
-    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue({ sub_months: 10 });
+  it('keeps existing cumulative months for returning subscribers', async () => {
+    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue({
+      twitch: { id: '123', username: 'owlfan', cumulative_months: 10 },
+    });
 
     await onSubscription(EVENT);
 
-    expect(setTwitchUser).not.toHaveBeenCalled();
-  });
-
-  it('does not write when the user could not be created', async () => {
-    (findOrCreateTwitchUser as jest.Mock).mockResolvedValue(null);
-
-    await onSubscription(EVENT);
-
-    expect(setTwitchUser).not.toHaveBeenCalled();
+    expect(setTwitchAccount).not.toHaveBeenCalled();
   });
 });

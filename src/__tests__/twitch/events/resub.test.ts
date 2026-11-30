@@ -1,13 +1,17 @@
 jest.mock('@/discord/helpers', () => ({ log: jest.fn() }));
-jest.mock('@/services/user', () => ({
+jest.mock('@parthenonlab/services', () => ({
   findOrCreateTwitchUser: jest.fn(),
-  setTwitchUser: jest.fn(),
+  setTwitchAccount: jest.fn(),
 }));
 
 import { EventSubChannelChatResubNotificationEvent } from '@twurple/eventsub-base';
 
+import {
+  findOrCreateTwitchUser,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
 import { log } from '@/discord/helpers';
-import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 import { onResub } from '@/twitch/events/resub';
 
 import { fake } from '../../fixtures';
@@ -25,17 +29,24 @@ const makeEvent = (cumulativeMonths: number, streakMonths: number | null = 3) =>
 describe('onResub', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('creates the user and sets sub_months to the cumulative months', async () => {
+  it('creates the user and sets cumulative months from the event', async () => {
     await onResub(makeEvent(14));
 
-    expect(findOrCreateTwitchUser).toHaveBeenCalledWith('123', 'owlfan');
-    expect(setTwitchUser).toHaveBeenCalledWith('123', { sub_months: 14 });
+    expect(findOrCreateTwitchUser).toHaveBeenCalledWith({
+      id: '123',
+      username: 'owlfan',
+    });
+    expect(setTwitchAccount).toHaveBeenCalledWith('123', {
+      cumulative_months: 14,
+    });
   });
 
   it('uses cumulative months, not the streak', async () => {
     await onResub(makeEvent(20, 2));
 
-    expect(setTwitchUser).toHaveBeenCalledWith('123', { sub_months: 20 });
+    expect(setTwitchAccount).toHaveBeenCalledWith('123', {
+      cumulative_months: 20,
+    });
   });
 
   it('logs when the streak is not shared', async () => {
@@ -50,6 +61,6 @@ describe('onResub', () => {
     await onResub(makeEvent(0));
 
     expect(findOrCreateTwitchUser).not.toHaveBeenCalled();
-    expect(setTwitchUser).not.toHaveBeenCalled();
+    expect(setTwitchAccount).not.toHaveBeenCalled();
   });
 });

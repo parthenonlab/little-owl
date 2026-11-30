@@ -1,8 +1,8 @@
 import { ActivityType, Client, Events, GatewayIntentBits } from 'discord.js';
 
+import { syncSubscribers } from '@/discord/helpers/syncSubscribers';
 import { getENV } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
-import { syncDiscordSubscribers } from '@/services/user';
 
 const { DISCORD_TOKEN, SERVER_ID } = getENV();
 
@@ -29,8 +29,7 @@ const onReady = async () => {
     const guild = await discord.guilds.fetch(SERVER_ID);
 
     if (guild.available) {
-      await syncDiscordSubscribers(guild);
-      logger.info('Subscribers synced');
+      if (await syncSubscribers(guild)) logger.info('Subscribers synced');
     } else {
       logger.error(
         { guildId: SERVER_ID },
@@ -66,9 +65,17 @@ discord.on(Events.ShardResume, (shardId, replayedEvents) =>
   logger.info({ shardId, replayedEvents }, 'Discord.js shard resumed'),
 );
 
-discord.login(DISCORD_TOKEN).catch(error => {
-  logger.fatal({ err: error }, 'Discord.js login failed');
-  process.exit(1);
-});
+/**
+ * Log the client in. Kept out of module load so scripts can import the commands without connecting.
+ * Exits the process if login fails.
+ */
+const connectDiscord = async () => {
+  try {
+    await discord.login(DISCORD_TOKEN);
+  } catch (error) {
+    logger.fatal({ err: error }, 'Discord.js login failed');
+    process.exit(1);
+  }
+};
 
-export { discord };
+export { connectDiscord, discord };

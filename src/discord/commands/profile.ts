@@ -6,16 +6,15 @@ import {
 
 import { Browser } from 'puppeteer';
 
-import { UserDocument } from '@parthenonlab/models';
+import { formatNumberToString } from '@parthenonlab/core';
+import { getUserRank, setDiscordAccount } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
 import { FIGTREE_FONT_FACE } from '@/assets/fonts';
-
 import { SilverIcon, StarIcon } from '@/icons';
-import { logger } from '@/lib/logger';
-import { formatNumberToString, parseHexToRGB } from '@/lib/utils';
-import { getDiscordUserRank, setDiscordUser } from '@/services/user';
+import { parseHexToRGB } from '@/lib/utils';
 
-import { useBrowser } from '../helpers';
+import { reply, sendReply, useBrowser } from '../helpers';
 
 const MONTH_ABBREVIATIONS = [
   'JAN',
@@ -35,6 +34,8 @@ const MONTH_ABBREVIATIONS = [
 const TEXT = {
   NAME: 'profile',
   DESCRIPTION: 'Display your profile',
+  FAILED: 'Failed to generate profile image.',
+  MEMBER_NOT_FOUND: 'Failed to generate profile image: Member not found.',
 };
 
 /**
@@ -73,27 +74,31 @@ const renderProfileImage = async (
   }
 };
 
+/** `/profile`: render the user's profile card (balance, stars, rank) as an image. */
 export const Profile = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
     .setDescription(TEXT.DESCRIPTION),
   feature: 'profile' as const,
-  execute: async (
-    interaction: ChatInputCommandInteraction,
-    user: UserDocument,
-  ) => {
+  execute: async (interaction: ChatInputCommandInteraction, user: User) => {
     await interaction.deferReply();
 
     const member = await interaction.guild?.members.fetch(interaction.user.id);
 
+    // Edits the deferred reply
     if (!member) {
-      await interaction.editReply({
-        content: 'Failed to generate profile image: Member not found.',
-      });
+      await reply({ content: TEXT.MEMBER_NOT_FOUND, interaction });
       return;
     }
 
-    const userRank = (await getDiscordUserRank('cash', user.cash)) ?? 'N/A';
+    // Keeps the stored name current, e.g. after a nickname change while the bot was offline
+    if (user.discord?.name !== member.displayName) {
+      await setDiscordAccount(interaction.user.id, {
+        name: member.displayName,
+      });
+    }
+
+    const userRank = await getUserRank('cash', user.cash);
 
     const avatarURL = member.displayAvatarURL({ size: 256, extension: 'png' });
     const avatarBase64 = await fetch(avatarURL)
@@ -236,9 +241,7 @@ export const Profile = {
       const buffer = await renderProfileImage(browser, htmlContent);
 
       if (!buffer) {
-        await interaction.editReply({
-          content: 'Failed to generate profile image.',
-        });
+        await reply({ content: TEXT.FAILED, interaction });
         return;
       }
 
@@ -246,27 +249,9 @@ export const Profile = {
         name: 'profile.png',
       });
 
-      try {
-        await interaction.editReply({ files: [attachment] });
-
-        if (user.discord_name !== member.displayName) {
-          await setDiscordUser(interaction.user.id, {
-            discord_name: member.displayName,
-          });
-        }
-      } catch (error) {
-        logger.error(
-          {
-            err: error,
-            command: TEXT.NAME,
-            discordId: interaction.user.id,
-          },
-          'Failed to send profile card',
-        );
-      }
+      // Edits the deferred reply
+      await sendReply(interaction, { files: [attachment] });
     });
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

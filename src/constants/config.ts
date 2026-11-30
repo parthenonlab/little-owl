@@ -1,3 +1,4 @@
+/** Discord channel and role IDs, and Twitch category IDs. */
 export const CONFIG = {
   CHANNELS: {
     ADMIN: {

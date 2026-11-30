@@ -1,4 +1,7 @@
-jest.mock('@/discord/helpers', () => ({ log: jest.fn(), reply: jest.fn() }));
+jest.mock('@/discord/helpers', () => ({
+  ...jest.requireActual('../../fixtures').replyMocks(),
+  log: jest.fn(),
+}));
 jest.mock('@/lib/config', () => ({
   getENV: () => ({ ADMIN_SERVER_ID: 'admin' }),
 }));
@@ -6,7 +9,7 @@ jest.mock('@/services/settings', () => ({ setFeature: jest.fn() }));
 
 import { ChatInputCommandInteraction } from 'discord.js';
 
-import { COPY } from '@/constants';
+import { COPY, FEATURES } from '@/constants';
 import { Settings } from '@/discord/commands/settings';
 import { log, reply } from '@/discord/helpers';
 import { PokemonExplorePayload } from '@/interfaces/pokemon';
@@ -43,11 +46,11 @@ const makeInteraction = ({
   fake<ChatInputCommandInteraction>({
     guildId,
     user: { username: 'athena' } as ChatInputCommandInteraction['user'],
-    options: {
+    options: fake<ChatInputCommandInteraction['options']>({
       getSubcommand: () => subcommand,
       getString: () => feature,
       getBoolean: () => enabled,
-    } as unknown as ChatInputCommandInteraction['options'],
+    }),
   });
 
 describe('Settings', () => {
@@ -156,6 +159,6 @@ describe('Settings', () => {
     )?.choices;
 
     expect(choices?.map(choice => choice.value)).toContain('live_alert');
-    expect(choices).toHaveLength(18);
+    expect(choices).toHaveLength(FEATURES.length);
   });
 });

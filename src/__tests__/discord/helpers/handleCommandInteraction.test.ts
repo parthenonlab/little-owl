@@ -6,7 +6,6 @@ jest.mock('@/discord/commands', () => {
   });
 
   return {
-    AccountLink: cmd('link', 'link'),
     Bonus: cmd('bonus', 'bonus'),
     Claim: cmd('claim', 'claim'),
     CoinFlip: cmd('coinflip', 'coinflip'),
@@ -29,17 +28,26 @@ jest.mock('@/discord/commands', () => {
 jest.mock('@/discord/helpers/checkFeatureEnabled', () => ({
   checkFeatureEnabled: jest.fn(),
 }));
-jest.mock('@/discord/helpers/reply', () => ({ reply: jest.fn() }));
-jest.mock('@/services/user', () => ({ findOrCreateDiscordUser: jest.fn() }));
+jest.mock('@/discord/helpers/reply', () =>
+  jest.requireActual('../../fixtures').replyMocks(),
+);
+jest.mock('@parthenonlab/services', () => ({
+  findOrCreateDiscordUser: jest.fn(),
+}));
 
-import { ChatInputCommandInteraction } from 'discord.js';
+import {
+  APIInteractionDataResolvedGuildMember,
+  ChatInputCommandInteraction,
+  User,
+} from 'discord.js';
+
+import { findOrCreateDiscordUser } from '@parthenonlab/services';
 
 import { CONFIG } from '@/constants';
-import { AccountLink, Points, Sleep, Star } from '@/discord/commands';
+import { Points, Sleep, Star } from '@/discord/commands';
 import { checkFeatureEnabled } from '@/discord/helpers/checkFeatureEnabled';
 import { handleCommandInteraction } from '@/discord/helpers/handleCommandInteraction';
 import { reply } from '@/discord/helpers/reply';
-import { findOrCreateDiscordUser } from '@/services/user';
 
 import { fake } from '../../fixtures';
 
@@ -50,6 +58,23 @@ const command = (commandName: string) =>
     commandName,
     channelId: CONFIG.CHANNELS.MAIN.OWL,
     user: { id: '42', bot: false } as ChatInputCommandInteraction['user'],
+  });
+
+const recipient = fake<User>({
+  id: '43',
+  bot: false,
+  username: 'friend',
+  displayName: 'Friend',
+});
+
+/** `/star` for `recipient`, with the server member `getMember` returns for them. */
+const star = (member: APIInteractionDataResolvedGuildMember | null) =>
+  fake<ChatInputCommandInteraction>({
+    ...command('star'),
+    options: fake<ChatInputCommandInteraction['options']>({
+      getUser: () => recipient,
+      getMember: () => member,
+    }),
   });
 
 describe('handleCommandInteraction', () => {
@@ -68,6 +93,24 @@ describe('handleCommandInteraction', () => {
     expect(Points.execute).toHaveBeenCalled();
   });
 
+  it('asks for a bot channel instead of running the command elsewhere', async () => {
+    isEnabled.mockResolvedValue(true);
+    const interaction = fake<ChatInputCommandInteraction>({
+      commandName: 'points',
+      channelId: 'elsewhere',
+      user: { id: '42', bot: false } as ChatInputCommandInteraction['user'],
+    });
+
+    await handleCommandInteraction(interaction);
+
+    expect(Points.execute).not.toHaveBeenCalled();
+    expect(reply).toHaveBeenCalledWith({
+      content: 'Please use this command in one of the bot channels.',
+      ephemeral: true,
+      interaction,
+    });
+  });
+
   it('stops before looking up the user when the feature is off', async () => {
     isEnabled.mockResolvedValue(false);
 
@@ -79,32 +122,28 @@ describe('handleCommandInteraction', () => {
 
   it('creates the /star recipient before giving the star', async () => {
     isEnabled.mockResolvedValue(true);
-    const recipient = { id: '43', bot: false };
-    const interaction = fake<ChatInputCommandInteraction>({
-      ...command('star'),
-      options: {
-        getUser: () => recipient,
-      } as unknown as ChatInputCommandInteraction['options'],
-    });
+    const interaction = star(null);
 
     await handleCommandInteraction(interaction);
 
-    expect(findOrCreateDiscordUser).toHaveBeenCalledWith(recipient);
+    expect(findOrCreateDiscordUser).toHaveBeenCalledWith(
+      { id: '43', username: 'friend', name: 'Friend' },
+      {},
+    );
     expect(Star.execute).toHaveBeenCalledWith(interaction, recipient);
   });
 
-  it('runs /link anywhere without the bot channel reply', async () => {
+  it("saves the /star recipient's server nickname when they have one", async () => {
     isEnabled.mockResolvedValue(true);
-    const interaction = fake<ChatInputCommandInteraction>({
-      commandName: 'link',
-      channelId: 'elsewhere',
-      user: { id: '42', bot: false } as ChatInputCommandInteraction['user'],
-    });
 
-    await handleCommandInteraction(interaction);
+    await handleCommandInteraction(
+      star(fake<APIInteractionDataResolvedGuildMember>({ nick: 'Bestie' })),
+    );
 
-    expect(AccountLink.execute).toHaveBeenCalled();
-    expect(reply).not.toHaveBeenCalled();
+    expect(findOrCreateDiscordUser).toHaveBeenCalledWith(
+      { id: '43', username: 'friend', name: 'Bestie' },
+      {},
+    );
   });
 
   it('runs commands without a feature without checking', async () => {

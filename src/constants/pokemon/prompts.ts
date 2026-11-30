@@ -1,5 +1,6 @@
-import { PokemonRarity } from '@/interfaces/pokemon';
+import { PokemonRarity } from '@parthenonlab/types';
 
+/** Shown when the user runs from an encounter, by rarity. */
 export const RUN_PROMPTS: Record<PokemonRarity, string> = {
   common: 'You moved on, leaving the Pokémon behind.',
   uncommon: 'You left it behind and continued on your way.',
@@ -9,6 +10,7 @@ export const RUN_PROMPTS: Record<PokemonRarity, string> = {
   mythical: "You moved on, unsure if you'll see one like it again.",
 };
 
+/** Shown when the Pokémon flees after the last missed throw, by rarity. */
 export const FLEE_PROMPTS: Record<PokemonRarity, string> = {
   common: 'The Pokémon fled before you could catch it.',
   uncommon: 'It slipped away before you had a chance.',

@@ -109,6 +109,7 @@ const send = async (
 /**
  * Send an audit log embed to the channel for its type.
  * Moderation embeds show their platform in the author line.
+ * Call it without `await`: it never rejects, and handlers shouldn't wait on audit logs.
  * For errors, use `logger.error()`: it reaches the errors channel via `forwardErrorsToDiscord()`.
  *
  * @param props - Log properties including type, title, description, and optional media fields.

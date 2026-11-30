@@ -5,7 +5,6 @@ jest.mock('@/lib/clients', () => ({
 
 import { helix } from '@/lib/clients';
 import { logger } from '@/lib/logger';
-
 import { isSharedChatActive } from '@/twitch/helpers/isSharedChatActive';
 
 const getSharedChat = helix.chat.getSharedChatSession as jest.Mock;

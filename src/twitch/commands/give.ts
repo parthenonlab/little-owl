@@ -1,11 +1,20 @@
-import { UserDocument } from '@parthenonlab/models';
+import { transferCash } from '@parthenonlab/services';
+import { User } from '@parthenonlab/types';
 
 import { COPY } from '@/constants';
 import { getCurrency } from '@/lib/utils';
-import { incTwitchUser, spendTwitchUserCash } from '@/services/user';
 import { isFeatureEnabled } from '@/state/settings';
 
 import { say } from '../helpers/say';
+
+const TEXT = {
+  NO_CASH: (username: string) =>
+    `${username} you have no ${COPY.CURRENCY.SINGLE} to give.`,
+  NOT_ENOUGH: (username: string) =>
+    `${username} you don't have enough ${COPY.CURRENCY.PLURAL} to give.`,
+  SUCCESS: (username: string, value: number, recipient: string) =>
+    `${username} gave ${value} ${getCurrency(value)} to ${recipient}`,
+};
 
 /**
  * Handle `!give`: move silver from the chatter to the recipient.
@@ -14,36 +23,27 @@ import { say } from '../helpers/say';
  * @param recipient - The user receiving it.
  * @param value - The amount to give.
  */
-export const onGive = async (
-  user: UserDocument,
-  recipient: UserDocument,
-  value: number,
-) => {
+export const onGive = async (user: User, recipient: User, value: number) => {
   if (!isFeatureEnabled('give')) return;
+  if (!user.twitch || !recipient.twitch) return;
 
-  const replies = {
-    noPoints: `${user.twitch_username} you have no ${COPY.CURRENCY.SINGLE} to give.`,
-    notEnough: `${user.twitch_username} you don't have enough ${COPY.CURRENCY.PLURAL} to give.`,
-    success: `${user.twitch_username} gave ${value} ${getCurrency(value)} to ${
-      recipient.twitch_username
-    }`,
-  };
+  const { username } = user.twitch;
 
-  if (user.twitch_id === recipient.twitch_id) return;
-  if (user.cash < 1) return say(replies.noPoints);
-  if (user.cash < value) return say(replies.notEnough);
+  if (user.twitch.id === recipient.twitch.id) return;
+  if (user.cash < 1) return say(TEXT.NO_CASH(username));
+  if (user.cash < value) return say(TEXT.NOT_ENOUGH(username));
 
-  if (!user.twitch_id || !recipient.twitch_id) return;
+  // One transaction, so two gives at once can't spend the same silver
+  const result = await transferCash(
+    { twitch_id: user.twitch.id },
+    { twitch_id: recipient.twitch.id },
+    value,
+  );
 
-  // Take the silver first, so two gives at once can't spend the same silver
-  if (!(await spendTwitchUserCash(user.twitch_id, value))) {
-    return say(replies.notEnough);
+  if (result.status === 'insufficient_cash') {
+    return say(TEXT.NOT_ENOUGH(username));
   }
+  if (result.status === 'recipient_not_found') return;
 
-  if (!(await incTwitchUser(recipient.twitch_id, 'cash', value))) {
-    await incTwitchUser(user.twitch_id, 'cash', value);
-    return;
-  }
-
-  await say(replies.success);
+  await say(TEXT.SUCCESS(username, value, recipient.twitch.username));
 };

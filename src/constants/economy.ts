@@ -1,4 +1,4 @@
-/** Silver coin rewards and odds. Pokémon prices and capacities live in `constants/pokemon`. */
+/** Silver coin rewards and odds. Pokémon prices and capacities come from `@parthenonlab/core`. */
 export const ECONOMY = {
   /** Twitch channel point rewards that convert to silver, by reward ID. */
   CHANNEL_POINTS: [

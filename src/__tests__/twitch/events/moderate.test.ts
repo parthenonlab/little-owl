@@ -2,7 +2,9 @@ jest.mock('@/discord/helpers', () => ({
   ...jest.requireActual('@/discord/helpers/logFooters'),
   log: jest.fn(),
 }));
-jest.mock('@/services/user', () => ({ deleteTwitchUser: jest.fn() }));
+jest.mock('@parthenonlab/services', () => ({
+  removeBannedTwitchUser: jest.fn(),
+}));
 
 import {
   EventSubChannelBanModerationEvent,
@@ -13,8 +15,9 @@ import {
   EventSubChannelUntimeoutModerationEvent,
 } from '@twurple/eventsub-base';
 
+import { removeBannedTwitchUser } from '@parthenonlab/services';
+
 import { log } from '@/discord/helpers';
-import { deleteTwitchUser } from '@/services/user';
 import { onModerate } from '@/twitch/events/moderate';
 
 import { fake } from '../../fixtures';
@@ -48,12 +51,14 @@ describe('onModerate', () => {
   beforeEach(() => jest.clearAllMocks());
 
   describe('ban', () => {
-    it('logs the ban and deletes the user by Twitch ID', async () => {
-      (deleteTwitchUser as jest.Mock).mockResolvedValue({ twitch_id: '123' });
+    it('logs the ban and deletes a Twitch-only user by Twitch ID', async () => {
+      (removeBannedTwitchUser as jest.Mock).mockResolvedValue({
+        status: 'deleted',
+      });
 
       await onModerate(makeBan());
 
-      expect(deleteTwitchUser).toHaveBeenCalledWith('123');
+      expect(removeBannedTwitchUser).toHaveBeenCalledWith('123');
       expect(platforms()).toEqual(['moderation:twitch', 'accounts:undefined']);
       expect(descriptions()).toEqual([
         'troll has been banned from athena!',
@@ -61,8 +66,22 @@ describe('onModerate', () => {
       ]);
     });
 
+    it('logs an unlink when the user also has Discord', async () => {
+      (removeBannedTwitchUser as jest.Mock).mockResolvedValue({
+        status: 'unlinked',
+      });
+
+      await onModerate(makeBan());
+
+      expect(descriptions()[1]).toBe(
+        'Twitch account troll has been unlinked from its Discord user.',
+      );
+    });
+
     it('skips the deletion log when the user had no record', async () => {
-      (deleteTwitchUser as jest.Mock).mockResolvedValue(null);
+      (removeBannedTwitchUser as jest.Mock).mockResolvedValue({
+        status: 'not_found',
+      });
 
       await onModerate(makeBan());
 
@@ -83,7 +102,7 @@ describe('onModerate', () => {
       expect(descriptions()[0]).toBe(
         'troll has been timed out for 600s.\n\nReason: spam',
       );
-      expect(deleteTwitchUser).not.toHaveBeenCalled();
+      expect(removeBannedTwitchUser).not.toHaveBeenCalled();
     });
 
     it('notes when no reason was given', async () => {
@@ -161,7 +180,7 @@ describe('onModerate', () => {
       await onModerate(event);
 
       expect(log).not.toHaveBeenCalled();
-      expect(deleteTwitchUser).not.toHaveBeenCalled();
+      expect(removeBannedTwitchUser).not.toHaveBeenCalled();
     },
   );
 });

@@ -18,16 +18,9 @@ const findSettings = findOrCreateSettings as jest.Mock;
 const saveFeature = setFeature as jest.Mock;
 
 describe('settings state', () => {
-  const env = process.env;
-
   beforeEach(() => {
     jest.clearAllMocks();
     resetSettings();
-    process.env = { ...env };
-  });
-
-  afterAll(() => {
-    process.env = env;
   });
 
   it('starts with every feature off', () => {
@@ -53,26 +46,8 @@ describe('settings state', () => {
     expect(FEATURES.every(feature => !isFeatureEnabled(feature))).toBe(true);
   });
 
-  it('seeds new settings from FEATURE_* vars, with former CONFIG toggles on', async () => {
-    process.env.FEATURE_GAMBLE = 'true';
-    process.env.FEATURE_8BALL = 'true';
-    process.env.FEATURE_SHOP = 'false';
-    findSettings.mockResolvedValue(null);
-
-    await loadSettings();
-
-    const seed = findSettings.mock.calls[0][0];
-    expect(seed).toMatchObject({
-      '8ball': true,
-      gamble: true,
-      live_alert: true,
-      shop: false,
-      star: false,
-    });
-  });
-
   it('updates memory after the change is saved', async () => {
-    saveFeature.mockResolvedValue({});
+    saveFeature.mockResolvedValue(true);
 
     await expect(setFeatureEnabled('gamble', true)).resolves.toBe(true);
 
@@ -81,7 +56,7 @@ describe('settings state', () => {
   });
 
   it('leaves memory unchanged when saving fails', async () => {
-    saveFeature.mockResolvedValue(null);
+    saveFeature.mockResolvedValue(false);
 
     await expect(setFeatureEnabled('gamble', true)).resolves.toBe(false);
 

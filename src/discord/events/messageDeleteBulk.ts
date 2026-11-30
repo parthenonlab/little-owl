@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 
 import { truncateAtWord } from '@/lib/utils';
+import { cancelEncounterForMessage } from '@/state/encounters';
 
 import { log } from '../helpers';
 
@@ -23,7 +24,8 @@ const formatLine = (message: Message<true> | PartialMessage<true>) => {
 };
 
 /**
- * Log a bulk delete (e.g. a moderator purge) as one embed listing the removed messages, oldest first.
+ * Cancel any encounters shown in the deleted messages, then log the bulk delete (e.g. a moderator purge)
+ * as one embed listing the removed messages, oldest first.
  * Only messages discord.js had cached are received, so the count can be lower than what was purged.
  *
  * @param messages - The deleted messages.
@@ -34,6 +36,8 @@ export const onMessageDeleteBulk = async (
   channel: GuildTextBasedChannel,
 ) => {
   if (!messages.size) return;
+
+  messages.forEach((_message, id) => cancelEncounterForMessage(id));
 
   const sorted = [...messages.values()].sort(
     (a, b) => a.createdTimestamp - b.createdTimestamp,

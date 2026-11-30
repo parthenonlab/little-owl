@@ -14,7 +14,6 @@ export const FEATURES = [
   'help',
   'inventory',
   'leaderboard',
-  'link',
   'live_alert',
   'points',
   'pokedex',

@@ -1,4 +1,4 @@
-import { TwitchIds } from '@/interfaces/bot';
+import { TwitchIds } from '@/interfaces/twitch';
 
 const EMPTY_IDS: TwitchIds = { botId: '', broadcasterId: '' };
 

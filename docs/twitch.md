@@ -49,7 +49,7 @@ Reminders aren't sent during a shared chat session. The chat reminder checks for
 
 ## Subscriber Months
 
-There's no API that returns a user's total subscribed months on demand. `sub_months` is updated from:
+There's no API that returns a user's total subscribed months on demand. `twitch.cumulative_months` on the user is updated from:
 
 - the subscriber badge on each chat message (only ever increased)
 - `cumulativeMonths` on resub notifications

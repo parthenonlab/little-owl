@@ -1,7 +1,11 @@
 import { EventSubChannelChatResubNotificationEvent } from '@twurple/eventsub-base';
 
+import {
+  findOrCreateTwitchUser,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
 import { log } from '@/discord/helpers';
-import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
 /**
  * Log a resub to the Twitch notifications channel and set the subscriber's sub months to the cumulative total.
@@ -22,6 +26,6 @@ export const onResub = async (
 
   if (!cumulativeMonths) return;
 
-  await findOrCreateTwitchUser(chatterId, chatterName);
-  await setTwitchUser(chatterId, { sub_months: cumulativeMonths });
+  await findOrCreateTwitchUser({ id: chatterId, username: chatterName });
+  await setTwitchAccount(chatterId, { cumulative_months: cumulativeMonths });
 };

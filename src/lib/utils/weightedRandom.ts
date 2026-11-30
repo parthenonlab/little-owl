@@ -4,13 +4,18 @@
  * @param toRandomize - Object of weights, where each key is an option and each value is a non-negative number.
  * @returns The selected key.
  */
-export const weightedRandom = (toRandomize: Record<string, number>): string => {
-  if (!toRandomize || Object.keys(toRandomize).length === 0) {
+export const weightedRandom = <K extends string>(
+  toRandomize: Record<K, number>,
+): K => {
+  const keys = (toRandomize ? Object.keys(toRandomize) : []) as K[];
+
+  if (keys.length === 0) {
     throw new Error('weightedRandom requires a non-empty object');
   }
 
   let sum = 0;
-  for (const value of Object.values(toRandomize)) {
+  for (const key of keys) {
+    const value = toRandomize[key];
     if (typeof value !== 'number' || Number.isNaN(value)) {
       throw new Error('weightedRandom values must be valid numbers');
     }
@@ -27,13 +32,13 @@ export const weightedRandom = (toRandomize: Record<string, number>): string => {
   const r = Math.random() * sum;
   let cumulative = 0;
 
-  for (const [key, value] of Object.entries(toRandomize)) {
-    cumulative += value;
+  for (const key of keys) {
+    cumulative += toRandomize[key];
     if (r < cumulative) {
       return key;
     }
   }
 
   // Fallback: numeric precision can cause rounding to exactly sum
-  return Object.keys(toRandomize)[Object.keys(toRandomize).length - 1];
+  return keys[keys.length - 1];
 };

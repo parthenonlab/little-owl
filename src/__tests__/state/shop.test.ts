@@ -8,6 +8,7 @@ import { findOrCreateShop, setShopStock } from '@/services/shop';
 
 import {
   getShopStock,
+  isShopOpen,
   loadShopStock,
   releaseShopStock,
   reserveShopStock,
@@ -23,13 +24,13 @@ describe('shop state', () => {
     resetShopStock();
   });
 
-  it('starts with the default stock', () => {
+  it('starts closed with the default stock', () => {
+    expect(isShopOpen()).toBe(false);
     expect(getShopStock()).toEqual(DEFAULT_SHOP_STATE);
   });
 
-  it('loads only the stock fields from the database', async () => {
+  it('loads the stored stock and opens the shop', async () => {
     findShop.mockResolvedValue({
-      _id: 'shop',
       pokeball: 10,
       greatball: 20,
       ultraball: 30,
@@ -38,6 +39,7 @@ describe('shop state', () => {
 
     await loadShopStock();
 
+    expect(isShopOpen()).toBe(true);
     expect(getShopStock()).toEqual({
       pokeball: 10,
       greatball: 20,
@@ -46,11 +48,12 @@ describe('shop state', () => {
     });
   });
 
-  it('keeps the defaults when the database read fails', async () => {
+  it('stays closed when the database read fails', async () => {
     findShop.mockResolvedValue(null);
 
     await loadShopStock();
 
+    expect(isShopOpen()).toBe(false);
     expect(getShopStock()).toEqual(DEFAULT_SHOP_STATE);
   });
 

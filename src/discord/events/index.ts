@@ -9,3 +9,4 @@ export * from './messageDelete';
 export * from './messageDeleteBulk';
 export * from './messageUpdate';
 export * from './presenceUpdate';
+export * from './userUpdate';

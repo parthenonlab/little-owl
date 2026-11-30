@@ -1,6 +1,7 @@
 import { Message, PartialMessage } from 'discord.js';
 
 import { truncateAtWord } from '@/lib/utils';
+import { cancelEncounterForMessage } from '@/state/encounters';
 
 import { discordUserFooter, log } from '../helpers';
 
@@ -8,11 +9,14 @@ import { discordUserFooter, log } from '../helpers';
 const MAX_CONTENT_LENGTH = 3500;
 
 /**
- * Log a deleted message, with its content and attachments, to the messages channel.
+ * Cancel the encounter shown in the message, if any, then log the deleted message,
+ * with its content and attachments, to the messages channel.
  *
  * @param message - The deleted message.
  */
 export const onMessageDelete = async (message: Message | PartialMessage) => {
+  cancelEncounterForMessage(message.id);
+
   const { attachments, author, cleanContent } = message;
 
   const lines = [

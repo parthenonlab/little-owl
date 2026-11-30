@@ -1,17 +1,19 @@
-jest.mock('@/discord/helpers', () => ({ reply: jest.fn() }));
-jest.mock('@/services/activity', () => ({
+jest.mock('@/discord/helpers', () =>
+  jest.requireActual('../../fixtures').replyMocks(),
+);
+jest.mock('@parthenonlab/services', () => ({
   getActivity: jest.fn(),
+  incStars: jest.fn(),
   startCooldown: jest.fn(),
 }));
-jest.mock('@/services/user', () => ({ incDiscordUser: jest.fn() }));
 
 import { ChatInputCommandInteraction, User } from 'discord.js';
 
+import { getActivity, incStars, startCooldown } from '@parthenonlab/services';
+
 import { COPY } from '@/constants';
 import { Star } from '@/discord/commands/star';
-import { reply } from '@/discord/helpers';
-import { getActivity, startCooldown } from '@/services/activity';
-import { incDiscordUser } from '@/services/user';
+import { reply, sendReply } from '@/discord/helpers';
 
 import { fake } from '../../fixtures';
 
@@ -23,7 +25,6 @@ const makeInteraction = () =>
       id: '42',
       displayName: 'Athena',
     } as ChatInputCommandInteraction['user'],
-    reply: jest.fn(),
   });
 
 const recipient = fake<User>({ id: '43', displayName: 'Friend' });
@@ -45,8 +46,10 @@ describe('Star', () => {
       expect.any(Date),
       { 'star.total_given': 1 },
     );
-    expect(incDiscordUser).toHaveBeenCalledWith('43', 'stars', 1);
-    expect(interaction.reply).toHaveBeenCalled();
+    expect(incStars).toHaveBeenCalledWith({ discord_id: '43' }, 1);
+    expect(sendReply).toHaveBeenCalledWith(interaction, {
+      embeds: [expect.any(Object)],
+    });
   });
 
   it('says when the next star is available while on cooldown', async () => {
@@ -58,7 +61,7 @@ describe('Star', () => {
     await Star.execute(makeInteraction(), recipient);
 
     expect(replyContent()).toContain('Next star available <t:');
-    expect(incDiscordUser).not.toHaveBeenCalled();
+    expect(incStars).not.toHaveBeenCalled();
   });
 
   it('replies with the generic error when the cooldown fails for another reason', async () => {
@@ -70,6 +73,6 @@ describe('Star', () => {
     await Star.execute(makeInteraction(), recipient);
 
     expect(replyContent()).toBe(COPY.ERROR.GENERIC);
-    expect(incDiscordUser).not.toHaveBeenCalled();
+    expect(incStars).not.toHaveBeenCalled();
   });
 });

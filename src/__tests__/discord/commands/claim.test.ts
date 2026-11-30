@@ -1,17 +1,23 @@
-jest.mock('@/discord/helpers', () => ({ reply: jest.fn() }));
-jest.mock('@/services/activity', () => ({
+jest.mock('@/discord/helpers', () =>
+  jest.requireActual('../../fixtures').replyMocks(),
+);
+jest.mock('@parthenonlab/services', () => ({
   getActivity: jest.fn(),
+  incCash: jest.fn(),
   startCooldown: jest.fn(),
 }));
-jest.mock('@/services/user', () => ({ incDiscordUser: jest.fn() }));
 
-import { ChatInputCommandInteraction, GuildMember } from 'discord.js';
+import {
+  ChatInputCommandInteraction,
+  Collection,
+  GuildMember,
+} from 'discord.js';
+
+import { getActivity, incCash, startCooldown } from '@parthenonlab/services';
 
 import { ECONOMY } from '@/constants';
 import { Claim } from '@/discord/commands/claim';
 import { reply } from '@/discord/helpers';
-import { getActivity, startCooldown } from '@/services/activity';
-import { incDiscordUser } from '@/services/user';
 
 import { fake } from '../../fixtures';
 
@@ -21,12 +27,11 @@ const makeInteraction = () =>
       id: '42',
       displayName: 'Athena',
     } as ChatInputCommandInteraction['user'],
-    reply: jest.fn(),
   });
 
 const member = fake<GuildMember>({
   premiumSince: null,
-  roles: { cache: new Map() } as unknown as GuildMember['roles'],
+  roles: fake<GuildMember['roles']>({ cache: new Collection() }),
 });
 
 describe('Claim', () => {
@@ -43,9 +48,8 @@ describe('Claim', () => {
       ECONOMY.CLAIM.COOLDOWN_MS,
       expect.any(Date),
     );
-    expect(incDiscordUser).toHaveBeenCalledWith(
-      '42',
-      'cash',
+    expect(incCash).toHaveBeenCalledWith(
+      { discord_id: '42' },
       ECONOMY.CLAIM.BASE,
     );
   });
@@ -59,6 +63,6 @@ describe('Claim', () => {
     expect((reply as jest.Mock).mock.calls[0][0].content).toContain(
       'Next claim available <t:',
     );
-    expect(incDiscordUser).not.toHaveBeenCalled();
+    expect(incCash).not.toHaveBeenCalled();
   });
 });

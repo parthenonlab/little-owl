@@ -2,16 +2,16 @@
 
 ## Scripts
 
-| Command                    | Description                                                        |
-| -------------------------- | ------------------------------------------------------------------ |
-| `yarn dev`                 | Run the bot in staging mode                                        |
-| `yarn dev:register`        | Register Discord slash commands, then keep running in staging mode |
-| `yarn start`               | Run the bot in production mode                                     |
-| `yarn test`                | Run the Jest tests                                                 |
-| `yarn format`              | Format the codebase with Prettier                                  |
-| `yarn format:check`        | Check formatting without changing files                            |
-| `yarn twitch:auth:staging` | Authorize the bot's Twitch account for the staging database        |
-| `yarn twitch:auth`         | Authorize the bot's Twitch account for the production database     |
+| Command                    | Description                                                    |
+| -------------------------- | -------------------------------------------------------------- |
+| `yarn dev`                 | Run the bot in staging mode                                    |
+| `yarn start`               | Run the bot in production mode                                 |
+| `yarn discord:register`    | Register Discord slash commands, then exit                     |
+| `yarn test`                | Run the Jest tests                                             |
+| `yarn format`              | Format the codebase with Prettier                              |
+| `yarn format:check`        | Check formatting without changing files                        |
+| `yarn twitch:auth:staging` | Authorize the bot's Twitch account for the staging database    |
+| `yarn twitch:auth`         | Authorize the bot's Twitch account for the production database |
 
 ## Staging vs Production
 
@@ -20,7 +20,7 @@
 - **Database:** `MONGODB_DB_TEST` instead of `MONGODB_DB`
 - **Browser:** profile cards use Puppeteer's bundled Chromium. Production expects a system Chromium at `/usr/lib/chromium/chromium`.
 - **Discord:** skips the subscriber sync on startup and sets the bot's status to "IN DEV MODE"
-- **Console:** the app logger (pino) prints readable, colorized output at `debug` level. Production writes JSON lines to stdout at `info` level. Tests are silent.
+- **Console:** the app logger (pino) prints readable, colorized output at `debug` level. Production writes JSON lines to stdout at `info` level, except when run by hand in a terminal (e.g. `yarn discord:register`), where it's readable too. Tests are silent.
 
 Staging and production join the same Twitch channel. Stop the production bot before testing Twitch features locally, or both bots will reply to every command.
 
@@ -32,11 +32,11 @@ Audit logs and forwarded errors post to the admin server. Each log type has its 
 
 | Log type              | Channel                | Color  | Events                                                                                  |
 | --------------------- | ---------------------- | ------ | --------------------------------------------------------------------------------------- |
-| `members`             | `MEMBERS`              | Blue   | Joins, leaves/kicks, nickname and subscriber role changes, going live                   |
+| `members`             | `MEMBERS`              | Blue   | Joins, leaves/kicks, name and subscriber role changes, going live                       |
 | `moderation`          | `MODERATION`           | Orange | Bans, unbans, timeouts, and untimeouts on both platforms, plus Twitch message deletions |
 | `messages`            | `MESSAGES`             | Yellow | Deleted, bulk-deleted, and edited Discord messages                                      |
 | `twitchNotifications` | `TWITCH_NOTIFICATIONS` | Pink   | Subs, resubs, gifts, raids, cheers                                                      |
-| `accounts`            | `ACCOUNTS`             | Green  | Account links, channel point conversions, record deletions                              |
+| `accounts`            | `ACCOUNTS`             | Green  | Channel point conversions, record deletions                                             |
 | `settings`            | `ACCOUNTS`             | Purple | Feature toggles from `/settings`                                                        |
 | Errors                | `ERRORS`               | Red    | Every `error`/`fatal` app logger entry                                                  |
 
@@ -44,11 +44,13 @@ Audit logs and forwarded errors post to the admin server. Each log type has its 
 
 Enable developer mode in Discord (`Settings → Advanced → Developer Mode`) to copy server, channel, and user IDs.
 
-New or changed slash commands must be registered. `yarn dev:register` registers:
+Run `yarn discord:register` after adding, changing or removing a slash command. It replaces the registered commands, so removed ones disappear, then exits:
 
 - production commands to the community server (`SERVER_ID`)
 - stage commands to the admin server (`ADMIN_SERVER_ID`)
 - global commands application-wide
+
+It doesn't log the bot in, so it's safe to run while the bot is online. Staging and production share the same Discord app and servers (only the database differs), so one run covers both. It loads every command, so it needs the full `.env`.
 
 ## Tests
 

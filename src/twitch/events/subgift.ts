@@ -1,8 +1,12 @@
 import { EventSubChannelChatSubGiftNotificationEvent } from '@twurple/eventsub-base';
 
+import {
+  findOrCreateTwitchUser,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
 import { COPY } from '@/constants';
 import { log } from '@/discord/helpers';
-import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
 /**
  * Log a gifted sub to the Twitch notifications channel and make sure the recipient's sub months are at least 1.
@@ -23,9 +27,12 @@ export const onSubGift = async (
   });
 
   // EventSub doesn't include the recipient's cumulative months, so only ensure at least 1
-  const recipient = await findOrCreateTwitchUser(recipientId, recipientName);
+  const recipient = await findOrCreateTwitchUser({
+    id: recipientId,
+    username: recipientName,
+  });
 
-  if (!recipient || recipient.sub_months >= 1) return;
+  if ((recipient.twitch?.cumulative_months ?? 0) >= 1) return;
 
-  await setTwitchUser(recipientId, { sub_months: 1 });
+  await setTwitchAccount(recipientId, { cumulative_months: 1 });
 };

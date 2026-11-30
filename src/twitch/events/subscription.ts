@@ -1,7 +1,11 @@
 import { EventSubChannelChatSubNotificationEvent } from '@twurple/eventsub-base';
 
+import {
+  findOrCreateTwitchUser,
+  setTwitchAccount,
+} from '@parthenonlab/services';
+
 import { log } from '@/discord/helpers';
-import { findOrCreateTwitchUser, setTwitchUser } from '@/services/user';
 
 /**
  * Log a new sub to the Twitch notifications channel and make sure the subscriber's sub months are at least 1.
@@ -17,9 +21,12 @@ export const onSubscription = async (
   });
 
   // EventSub doesn't include cumulative months for new subs, so only ensure at least 1
-  const user = await findOrCreateTwitchUser(event.chatterId, event.chatterName);
+  const user = await findOrCreateTwitchUser({
+    id: event.chatterId,
+    username: event.chatterName,
+  });
 
-  if (!user || user.sub_months >= 1) return;
+  if ((user.twitch?.cumulative_months ?? 0) >= 1) return;
 
-  await setTwitchUser(event.chatterId, { sub_months: 1 });
+  await setTwitchAccount(event.chatterId, { cumulative_months: 1 });
 };

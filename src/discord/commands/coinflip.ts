@@ -10,6 +10,7 @@ const TEXT = {
   DESCRIPTION: 'Flip a coin!',
 };
 
+/** `/coinflip`: flip a coin, heads or tails. */
 export const CoinFlip = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
@@ -22,13 +23,10 @@ export const CoinFlip = {
     let currencyEmoji = EMOJIS.CURRENCY_TAILS;
     if (result === 'Heads') currencyEmoji = EMOJIS.CURRENCY;
 
-    reply({
+    await reply({
       content: `You got... ${result}! ${currencyEmoji}`,
-
-      interaction: interaction,
+      interaction,
     });
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

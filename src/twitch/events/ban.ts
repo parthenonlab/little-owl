@@ -1,10 +1,12 @@
 import { EventSubChannelBanModerationEvent } from '@twurple/eventsub-base';
 
+import { removeBannedTwitchUser } from '@parthenonlab/services';
+
 import { log, twitchUserFooter } from '@/discord/helpers';
-import { deleteTwitchUser } from '@/services/user';
 
 /**
- * Log a Twitch ban to the moderation channel, then delete the user's record and log the removal.
+ * Log a Twitch ban to the moderation channel, then remove the user's Twitch data and log it.
+ * A Twitch-only user is deleted; a user who also has Discord keeps their account with Twitch unlinked.
  *
  * @param event - The ban moderation event.
  */
@@ -17,13 +19,16 @@ export const onBan = async (event: EventSubChannelBanModerationEvent) => {
     description: `${userName} has been banned from ${broadcasterName}!`,
   });
 
-  const deleted = await deleteTwitchUser(userId);
+  const result = await removeBannedTwitchUser(userId);
 
-  if (!deleted) return;
+  if (result.status === 'not_found') return;
 
   log({
     type: 'accounts',
-    description: `Record for ${userName} has been removed from the users collection.`,
+    description:
+      result.status === 'deleted'
+        ? `Record for ${userName} has been removed from the users collection.`
+        : `Twitch account ${userName} has been unlinked from its Discord user.`,
     footer: twitchUserFooter(userName),
   });
 };

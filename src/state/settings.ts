@@ -2,29 +2,10 @@ import { FEATURES } from '@/constants/features';
 import { Feature, Features } from '@/interfaces/settings';
 import { findOrCreateSettings, setFeature } from '@/services/settings';
 
-/** Features that were always-on `CONFIG` toggles before settings moved to the database. */
-const CONFIG_TOGGLES: Feature[] = ['live_alert'];
-
 const allOff = (): Features =>
   Object.fromEntries(FEATURES.map(feature => [feature, false])) as Features;
 
 let features: Features = allOff();
-
-/**
- * Build the values stored when the settings document is first created,
- * so the first deploy keeps the current setup.
- * TODO: remove once the settings document exists in production and staging.
- *
- * @returns Each feature from its `FEATURE_*` environment variable; former `CONFIG` toggles start on.
- */
-const getSeed = (): Features =>
-  Object.fromEntries(
-    FEATURES.map(feature => [
-      feature,
-      CONFIG_TOGGLES.includes(feature) ||
-        process.env[`FEATURE_${feature.toUpperCase()}`] === 'true',
-    ]),
-  ) as Features;
 
 /**
  * Check whether a feature is on.
@@ -46,7 +27,7 @@ export const getFeatures = (): Readonly<Features> => features;
  * Features missing from the database are off. Keeps everything off if the read fails.
  */
 export const loadSettings = async () => {
-  const settings = await findOrCreateSettings(getSeed());
+  const settings = await findOrCreateSettings();
   if (!settings) return;
 
   const stored = settings.features ?? {};

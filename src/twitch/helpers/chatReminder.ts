@@ -1,4 +1,4 @@
-import { CONFIG, EMOTES } from '@/constants';
+import { CONFIG, EMOTES, URLS } from '@/constants';
 import { TwitchReminder } from '@/interfaces/twitch';
 
 import {
@@ -17,8 +17,7 @@ import { say } from './say';
 export const TWITCH_REMINDERS: TwitchReminder[] = [
   { message: `Reminder: You're awesome! ${EMOTES.REMINDER.POSITIVITY}` },
   {
-    message:
-      'Check out our community website: https://parthenon.app. Link with your Discord account to play and earn points!',
+    message: `Check out our community website: ${URLS.HOME}. Link with your Discord account to play and earn points!`,
   },
   {
     message:

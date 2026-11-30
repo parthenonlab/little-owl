@@ -4,11 +4,12 @@ import {
   User,
 } from 'discord.js';
 
+import { incCash } from '@parthenonlab/services';
+
 import { COPY, EMOJIS } from '@/constants';
 import { formatNumberToCode } from '@/lib/utils';
-import { incDiscordUser } from '@/services/user';
 
-import { reply } from '../helpers';
+import { reply, replyEphemeral } from '../helpers';
 
 const TEXT = {
   DESCRIPTION: `[Admin] Bonus reward ${COPY.CURRENCY.PLURAL} to a user`,
@@ -19,8 +20,13 @@ const TEXT = {
       DESCRIPTION: '[Admin] Enter a specific amount to give',
     },
   },
+  ADMIN_ONLY: 'This is an admin-only command.',
+  TOO_LOW: `You should reward at least 1 ${COPY.CURRENCY.SINGLE}.`,
+  SUCCESS: (name: string, amount: number) =>
+    `${name} has received ${formatNumberToCode(amount)} ${EMOJIS.CURRENCY}`,
 };
 
+/** `/bonus`: award silver to a member without taking it from anyone. Server owner only. */
 export const Bonus = {
   data: new SlashCommandBuilder()
     .setName(COPY.COMMAND_NAMES.BONUS)
@@ -46,39 +52,22 @@ export const Bonus = {
     const amount =
       Number(interaction.options.get(TEXT.OPTIONS.AMOUNT.NAME)?.value) || 0;
 
-    const replies = {
-      invalidAdmin: 'This is an admin-only command.',
-      invalidNegative: `You should reward at least 1 ${COPY.CURRENCY.SINGLE}.`,
-      success: `${recipient.displayName} has received ${formatNumberToCode(amount)} ${EMOJIS.CURRENCY}`,
-    };
-
     if (interaction.user.id !== interaction.guild?.ownerId) {
-      reply({
-        content: replies.invalidAdmin,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.ADMIN_ONLY);
       return;
     }
 
     if (amount < 1) {
-      reply({
-        content: replies.invalidNegative,
-        ephemeral: true,
-        interaction: interaction,
-      });
+      await replyEphemeral(interaction, TEXT.TOO_LOW);
       return;
     }
 
-    await incDiscordUser(recipient.id, 'cash', amount);
+    await incCash({ discord_id: recipient.id }, amount);
 
-    reply({
-      content: replies.success,
-
-      interaction: interaction,
+    await reply({
+      content: TEXT.SUCCESS(recipient.displayName, amount),
+      interaction,
     });
   },
-  getName: (): string => {
-    return COPY.COMMAND_NAMES.BONUS;
-  },
+  getName: (): string => COPY.COMMAND_NAMES.BONUS,
 };

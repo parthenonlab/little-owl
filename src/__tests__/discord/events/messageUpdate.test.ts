@@ -8,21 +8,21 @@ import { Message, PartialMessage } from 'discord.js';
 import { onMessageUpdate } from '@/discord/events/messageUpdate';
 import { log } from '@/discord/helpers';
 
-import { fake } from '../../fixtures';
+import { fake, textChannel } from '../../fixtures';
 
-const AUTHOR = {
+const AUTHOR = fake<Message['author']>({
   bot: false,
   id: '42',
   username: 'owlfan',
   displayAvatarURL: () => 'avatar.png',
-};
+});
 
 const message = (fields: Record<string, unknown> = {}) =>
   fake<Message>({
     partial: false,
     cleanContent: 'hello',
-    author: AUTHOR as unknown as Message['author'],
-    channel: '#general' as unknown as Message['channel'],
+    author: AUTHOR,
+    channel: textChannel('2'),
     url: 'https://discord.com/channels/1/2/3',
     createdAt: new Date('2026-11-28T00:00:00Z'),
     inGuild: (() => true) as Message['inGuild'],

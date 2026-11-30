@@ -4,14 +4,17 @@ jest.mock('@/discord/commands', () => ({
 jest.mock('@/discord/helpers/checkFeatureEnabled', () => ({
   checkFeatureEnabled: jest.fn(),
 }));
-jest.mock('@/services/user', () => ({ findOrCreateDiscordUser: jest.fn() }));
+jest.mock('@parthenonlab/services', () => ({
+  findOrCreateDiscordUser: jest.fn(),
+}));
 
 import { ModalSubmitInteraction } from 'discord.js';
+
+import { findOrCreateDiscordUser } from '@parthenonlab/services';
 
 import { Shop } from '@/discord/commands';
 import { checkFeatureEnabled } from '@/discord/helpers/checkFeatureEnabled';
 import { handleModalInteraction } from '@/discord/helpers/handleModalInteraction';
-import { findOrCreateDiscordUser } from '@/services/user';
 
 import { fake } from '../../fixtures';
 

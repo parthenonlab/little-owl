@@ -6,7 +6,7 @@ import { getENV } from '@/lib/config';
 import { clearEncounters } from '@/state/encounters';
 import { getFeatures, setFeatureEnabled } from '@/state/settings';
 
-import { log, reply } from '../helpers';
+import { log, reply, replyEphemeral } from '../helpers';
 
 const TEXT = {
   NAME: 'settings',
@@ -40,11 +40,7 @@ const viewSettings = (interaction: ChatInputCommandInteraction) => {
     feature => `\`${feature}\`: ${label(features[feature])}`,
   );
 
-  return reply({
-    content: `**Features**\n\n${lines.join('\n')}`,
-    ephemeral: true,
-    interaction,
-  });
+  return replyEphemeral(interaction, `**Features**\n\n${lines.join('\n')}`);
 };
 
 const toggleSetting = async (interaction: ChatInputCommandInteraction) => {
@@ -55,21 +51,20 @@ const toggleSetting = async (interaction: ChatInputCommandInteraction) => {
   );
 
   if (!isFeature(value)) {
-    return reply({ content: COPY.ERROR.GENERIC, ephemeral: true, interaction });
+    return replyEphemeral(interaction, COPY.ERROR.GENERIC);
   }
 
   if (getFeatures()[value] === enabled) {
-    return reply({
-      content: `\`${value}\` is already ${label(enabled)}.`,
-      ephemeral: true,
+    return replyEphemeral(
       interaction,
-    });
+      `\`${value}\` is already ${label(enabled)}.`,
+    );
   }
 
   const saved = await setFeatureEnabled(value, enabled);
 
   if (!saved) {
-    return reply({ content: COPY.ERROR.GENERIC, ephemeral: true, interaction });
+    return replyEphemeral(interaction, COPY.ERROR.GENERIC);
   }
 
   let content = `\`${value}\` is now ${label(enabled)}.`;
@@ -82,12 +77,13 @@ const toggleSetting = async (interaction: ChatInputCommandInteraction) => {
 
   await reply({ content, interaction });
 
-  await log({
+  log({
     type: 'settings',
     description: `${interaction.user.username} turned \`${value}\` ${label(enabled)}.`,
   });
 };
 
+/** `/settings`: view or toggle bot features. Admin server only, always on. */
 export const Settings = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
@@ -122,11 +118,7 @@ export const Settings = {
     const { ADMIN_SERVER_ID } = getENV();
 
     if (interaction.guildId !== ADMIN_SERVER_ID) {
-      return reply({
-        content: TEXT.ADMIN_ONLY,
-        ephemeral: true,
-        interaction,
-      });
+      return replyEphemeral(interaction, TEXT.ADMIN_ONLY);
     }
 
     if (interaction.options.getSubcommand() === TEXT.SUBCOMMANDS.VIEW.NAME) {
@@ -135,7 +127,5 @@ export const Settings = {
 
     return toggleSetting(interaction);
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

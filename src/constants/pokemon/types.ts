@@ -1,7 +1,8 @@
-import { PokemonType } from '@/interfaces/pokemon';
+import { PokemonType } from '@parthenonlab/types';
 
 import { EMOJIS } from '../emojis';
 
+/** Discord emoji for each Pokémon type. */
 export const POKEMON_TYPE_EMOJIS: Record<PokemonType, string> = {
   bug: EMOJIS.POKEMON.BUG,
   dark: EMOJIS.POKEMON.DARK,

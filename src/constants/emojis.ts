@@ -1,3 +1,4 @@
+/** Discord emojis: custom ones as `<:name:id>`, built-in ones as `:name:`. */
 export const EMOJIS = {
   CURRENCY: '<:silver:1401279198571790346>',
   CURRENCY_TAILS: '<:silver_reverse:1401279283040620606>',
@@ -45,6 +46,7 @@ export const EMOJIS = {
   },
 };
 
+/** Twitch chat emotes, by name. */
 export const EMOTES = {
   GAMBLE: {
     LOST: 'TearGlove',

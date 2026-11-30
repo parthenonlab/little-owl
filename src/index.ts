@@ -1,16 +1,11 @@
-require('dotenv').config();
+process.loadEnvFile();
 
 import { ClientEvents } from 'discord.js';
 
 import * as de from '@/discord/events';
 
-import {
-  flushDiscordErrors,
-  forwardErrorsToDiscord,
-  registerDiscordCommands,
-} from '@/discord/helpers';
-
-import { discord, eventsub } from '@/lib/clients';
+import { flushDiscordErrors, forwardErrorsToDiscord } from '@/discord/helpers';
+import { connectDiscord, discord, eventsub } from '@/lib/clients';
 import { connectDatabase, sleepTime } from '@/lib/config';
 import { logger, withErrorLogging } from '@/lib/logger';
 import { scheduleTasks } from '@/scheduler';
@@ -49,6 +44,7 @@ const addEventListeners = async () => {
   onDiscord('messageDeleteBulk', de.onMessageDeleteBulk);
   onDiscord('messageUpdate', de.onMessageUpdate);
   onDiscord('presenceUpdate', de.onPresenceUpdate);
+  onDiscord('userUpdate', de.onUserUpdate);
 
   logger.info('Discord.js event listeners added');
 };
@@ -143,12 +139,12 @@ const init = async () => {
 
   await loadShopStock();
 
+  // Listeners first, so no event arrives before its handler
   await addEventListeners();
+  await connectDiscord();
   if (isTwitchReady) addTwitchListeners();
   await addSleepListeners();
   scheduleTasks();
 };
-
-if (process.env.REGISTER) registerDiscordCommands();
 
 init();

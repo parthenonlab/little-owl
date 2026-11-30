@@ -7,13 +7,15 @@ import {
 } from 'discord.js';
 
 import { URLS } from '@/constants';
-import { logger } from '@/lib/logger';
+
+import { sendReply } from '../helpers';
 
 const TEXT = {
   NAME: 'help',
   DESCRIPTION: 'Display official links for commands and FAQ',
 };
 
+/** `/help`: link to the commands list and FAQ on Parthenon. */
 export const Help = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
@@ -36,16 +38,7 @@ export const Help = {
           .setURL(URLS.FAQ),
       );
 
-    try {
-      await interaction.reply({ components: [row] });
-    } catch (error) {
-      logger.error(
-        { err: error, command: TEXT.NAME, discordId: interaction.user.id },
-        'Failed to reply to command',
-      );
-    }
+    await sendReply(interaction, { components: [row] });
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

@@ -36,6 +36,7 @@ const TEXT = {
   ],
 };
 
+/** `/8ball`: answer a question with a random Magic 8 Ball response. */
 export const EightBall = {
   data: new SlashCommandBuilder()
     .setName(TEXT.NAME)
@@ -52,13 +53,7 @@ export const EightBall = {
 
     const answer = TEXT.RESPONSES[randomNum];
 
-    reply({
-      content: `:8ball: says.. ${answer}`,
-
-      interaction: interaction,
-    });
+    await reply({ content: `:8ball: says.. ${answer}`, interaction });
   },
-  getName: (): string => {
-    return TEXT.NAME;
-  },
+  getName: (): string => TEXT.NAME,
 };

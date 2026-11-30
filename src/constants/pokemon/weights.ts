@@ -1,5 +1,6 @@
-import { PokemonRarity } from '@/interfaces/pokemon';
+import { PokemonRarity } from '@parthenonlab/types';
 
+/** Chance of each rarity being picked for an encounter. */
 export const POKEMON_RARITY_WEIGHTS: Record<PokemonRarity, number> = {
   common: 0.45,
   uncommon: 0.25,
@@ -9,12 +10,17 @@ export const POKEMON_RARITY_WEIGHTS: Record<PokemonRarity, number> = {
   mythical: 0.011,
 };
 
-export const POKEMON_SHINY_WEIGHTS: Record<string, number> = {
+/** Whether an encounter is shiny. */
+type ShinyRoll = 'normal' | 'shiny';
+
+/** Chance of an encounter being shiny. */
+export const POKEMON_SHINY_WEIGHTS: Record<ShinyRoll, number> = {
   normal: 0.9990234375,
   shiny: 0.0009765625, // 1 in 1024 chance
 };
 
-export const POKEMON_SHINY_CHARM_WEIGHTS: Record<string, number> = {
+/** Chance of an encounter being shiny with the Shiny Charm. Not used yet. */
+export const POKEMON_SHINY_CHARM_WEIGHTS: Record<ShinyRoll, number> = {
   normal: 0.998046875,
   shiny: 0.001953125, // 1 in 512 chance
 };
