@@ -4,6 +4,9 @@ import { findOrCreateShop, setShopStock } from '@/services/shop';
 
 let stock: ShopState = { ...DEFAULT_SHOP_STATE };
 
+/** Only a successful load opens the shop, so it never sells from stock it hasn't read. */
+let isOpen = false;
+
 /**
  * Return the shop's current stock.
  *
@@ -12,15 +15,22 @@ let stock: ShopState = { ...DEFAULT_SHOP_STATE };
 export const getShopStock = (): Readonly<ShopState> => stock;
 
 /**
- * Load the stored stock into memory, creating it with defaults if missing.
- * Keeps the defaults if the database read fails.
+ * Check whether the shop is open.
+ *
+ * @returns `true` once the stock has been loaded from the database.
+ */
+export const isShopOpen = () => isOpen;
+
+/**
+ * Load the stored stock into memory, creating it with defaults if missing, and open the shop.
+ * Keeps the shop closed if the database read fails.
  */
 export const loadShopStock = async () => {
   const shop = await findOrCreateShop();
   if (!shop) return;
 
-  const { pokeball, greatball, ultraball, masterball } = shop;
-  stock = { pokeball, greatball, ultraball, masterball };
+  stock = shop;
+  isOpen = true;
 };
 
 /**
@@ -61,7 +71,8 @@ export const releaseShopStock = (ball: keyof ShopState, amount: number) => {
   stock = { ...stock, [ball]: stock[ball] + amount };
 };
 
-/** Reset the stock to its defaults. For tests. */
+/** Reset the stock to its defaults and close the shop. For tests. */
 export const resetShopStock = () => {
   stock = { ...DEFAULT_SHOP_STATE };
+  isOpen = false;
 };

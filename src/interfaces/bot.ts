@@ -1,9 +1,11 @@
-import { RepliableInteraction } from 'discord.js';
+import {
+  GuildMember,
+  InteractionReplyOptions,
+  RepliableInteraction,
+} from 'discord.js';
 
-export interface TwitchIds {
-  botId: string;
-  broadcasterId: string;
-}
+/** A cached server member, or an uncached one from an interaction's API data (which only has `nick`). */
+export type Member = GuildMember | { nick?: string | null };
 
 /**
  * Discord audit log channels. Errors aren't a log type: they go through the app logger,
@@ -42,3 +44,9 @@ export interface ReplyProps {
   ephemeral?: boolean;
   interaction: RepliableInteraction;
 }
+
+/** What `sendReply()` sends: the parts of a reply that also work when editing or following up. */
+export type SendReplyOptions = Pick<
+  InteractionReplyOptions,
+  'components' | 'embeds' | 'files'
+> & { ephemeral?: boolean };

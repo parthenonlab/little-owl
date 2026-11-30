@@ -41,6 +41,34 @@ export const deleteEncounter = (discordId: string) => {
   encounters.delete(discordId);
 };
 
+/**
+ * Save the message showing the user's encounter, so deleting it can cancel the encounter.
+ *
+ * @param discordId - The user's Discord ID.
+ * @param messageId - The encounter message's ID.
+ */
+export const setEncounterMessage = (discordId: string, messageId: string) => {
+  const encounter = encounters.get(discordId);
+  if (encounter) encounter.messageId = messageId;
+};
+
+/**
+ * Cancel the encounter shown in a deleted message, since it can no longer be finished.
+ *
+ * @param messageId - The deleted message's ID.
+ * @returns `true` if an encounter was cancelled.
+ */
+export const cancelEncounterForMessage = (messageId: string) => {
+  for (const [discordId, encounter] of encounters) {
+    if (encounter.messageId !== messageId) continue;
+
+    encounters.delete(discordId);
+    return true;
+  }
+
+  return false;
+};
+
 /** Users with a ball throw in progress, so a double-click can't throw twice at once. */
 const throwing = new Set<string>();
 

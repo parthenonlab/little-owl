@@ -1,3 +1,4 @@
+/** Encounter settings for `/explore`. */
 export const EXPLORE = {
   /** Ball throws before the Pokémon flees. */
   ATTEMPTS: 3,
